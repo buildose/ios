@@ -1,0 +1,491 @@
+import Foundation
+
+enum ProductSortOption: String, CaseIterable, Identifiable {
+    case relevance = "Relevance"
+    case featured = "Featured"
+    case newest = "Newest"
+    case priceAsc = "Price: Low to High"
+    case priceDesc = "Price: High to Low"
+
+    var id: String { rawValue }
+    var label: String { rawValue }
+
+    var graphQLValue: String {
+        switch self {
+        case .relevance: return "RELEVANCE"
+        case .featured: return "FEATURED"
+        case .newest: return "NEWEST"
+        case .priceAsc: return "PRICE_ASC"
+        case .priceDesc: return "PRICE_DESC"
+        }
+    }
+}
+
+enum RelatedFilterMode: String, CaseIterable, Identifiable {
+    case similar = "SIMILAR"
+    case complementary = "COMPLEMENTARY"
+    case brand = "BRAND"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .similar: return "Similar"
+        case .complementary: return "Pairs With"
+        case .brand: return "Same Brand"
+        }
+    }
+}
+
+struct CatalogCategory: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let slug: String
+    let isRoot: Bool
+    var description: String? = nil
+    var imageUrl: String? = nil
+    var children: [CatalogCategory] = []
+}
+
+struct BrandSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let slug: String
+    let tagline: String
+    let isVerified: Bool
+    var logoUrl: String? = nil
+    var coverImageUrl: String? = nil
+}
+
+struct BrandDetailData: Identifiable, Sendable {
+    let id: String
+    let name: String
+    let slug: String
+    var description: String?
+    let isVerified: Bool
+    var logoUrl: String?
+    var coverImageUrl: String?
+    var website: String?
+    var dealers: [ProductDealerItem] = []
+    var products: [ProductItem] = []
+    var hasNextPage: Bool = false
+    var endCursor: String? = nil
+}
+
+struct ProductAttachment: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let contentType: String
+    let byteSize: Int
+    let url: String
+    var previewUrl: String? = nil
+
+    var formattedSize: String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useKB, .useMB]
+        formatter.countStyle = .file
+        return formatter.string(fromByteCount: Int64(byteSize))
+    }
+}
+
+struct ProductSpecItem: Identifiable, Hashable, Sendable {
+    var id: String { key ?? "\(name):\(value)" }
+    let name: String
+    let value: String
+    var unit: String? = nil
+    var key: String? = nil
+
+    var displayValue: String {
+        if let unit, !unit.isEmpty {
+            return "\(value) \(unit)"
+        }
+        return value
+    }
+}
+
+struct ProductSkuOption: Identifiable, Hashable, Sendable {
+    let id: String
+    let skuCode: String
+    let name: String
+    let variantLabel: String
+    let pricePerUnit: String
+    let unit: String
+    let isAvailable: Bool
+    var swatchColorHex: String? = nil
+    var imageUrls: [String] = []
+    var specOverrides: [String: String] = [:]
+    var variantSpecs: [ProductSpecItem] = []
+}
+
+struct ProductDealerItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let city: String
+    let state: String
+    var brandNames: [String] = []
+}
+
+struct VariantAxisOption: Identifiable, Hashable, Sendable {
+    var id: String { "\(axisKey)::\(value)" }
+    let axisKey: String
+    let value: String
+    let swatchColorHex: String?
+}
+
+struct VariantAxisGroup: Identifiable, Hashable, Sendable {
+    var id: String { key }
+    let key: String
+    let label: String
+    let options: [VariantAxisOption]
+}
+
+struct ProductItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let brandName: String
+    var categoryId: String? = nil
+    let categoryName: String
+    let shortDescription: String
+    let startingPrice: String
+    let unit: String
+    let isAvailable: BooleanValue
+    let isFeatured: Bool
+    let skus: [ProductSkuOption]
+    let specifications: [ProductSpecItem]
+    var dealers: [ProductDealerItem] = []
+    var imageUrls: [String] = []
+    var thumbnailUrls: [String] = []
+    var primaryAspectRatio: CGFloat? = nil
+    var documents: [ProductAttachment] = []
+    var isFavorited: Bool = false
+    var tagline: String? = nil
+    var brandId: String? = nil
+    var slug: String? = nil
+
+    var numericStartingPrice: Double? {
+        let digits = startingPrice.filter { $0.isNumber || $0 == "." }
+        return Double(digits)
+    }
+
+    var uniqueSwatches: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for sku in skus {
+            guard let hex = sku.swatchColorHex?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !hex.isEmpty,
+                  seen.insert(hex.uppercased()).inserted else { continue }
+            result.append(hex)
+        }
+        return result
+    }
+
+    /// Merges base product specifications with SKU-specific overrides and variant specs.
+    func resolvedSpecifications(for sku: ProductSkuOption?) -> [ProductSpecItem] {
+        guard let sku else { return specifications }
+        var items = specifications.map { spec -> ProductSpecItem in
+            if let key = spec.key, let override = sku.specOverrides[key], !override.isEmpty {
+                return ProductSpecItem(name: spec.name, value: override, unit: spec.unit, key: key)
+            }
+            if let override = sku.specOverrides[spec.name], !override.isEmpty {
+                return ProductSpecItem(name: spec.name, value: override, unit: spec.unit, key: spec.key)
+            }
+            return spec
+        }
+        let existingNames = Set(items.map { $0.name.lowercased() })
+        for variantSpec in sku.variantSpecs where !existingNames.contains(variantSpec.name.lowercased()) {
+            items.append(variantSpec)
+        }
+        return items
+    }
+
+    /// Groups SKU `variantSpecs` into ordered axes (e.g. Finish, Dimensions, Mosaic) matching the web PDP.
+    func variantAxes() -> [VariantAxisGroup] {
+        var axisOrder: [String] = []
+        var axisLabels: [String: String] = [:]
+        var axisValues: [String: [VariantAxisOption]] = [:]
+        var seenValues: [String: Set<String>] = [:]
+
+        for sku in skus {
+            for spec in sku.variantSpecs {
+                let rawValue = spec.value.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !rawValue.isEmpty else { continue }
+                let rawLabel = spec.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let axisKey = (spec.key ?? rawLabel).lowercased()
+                guard !axisKey.isEmpty else { continue }
+
+                if axisLabels[axisKey] == nil {
+                    axisOrder.append(axisKey)
+                    axisLabels[axisKey] = rawLabel.isEmpty ? axisKey.capitalized : rawLabel
+                    axisValues[axisKey] = []
+                    seenValues[axisKey] = []
+                }
+
+                let normalizedValue = rawValue.lowercased()
+                if seenValues[axisKey]?.insert(normalizedValue).inserted == true {
+                    let swatch = (axisKey.contains("color") || axisKey.contains("colour") || axisKey.contains("shade") || axisKey.contains("finish"))
+                        ? sku.swatchColorHex
+                        : nil
+                    axisValues[axisKey]?.append(
+                        VariantAxisOption(axisKey: axisKey, value: rawValue, swatchColorHex: swatch)
+                    )
+                }
+            }
+        }
+
+        return axisOrder.compactMap { key in
+            guard let label = axisLabels[key], let options = axisValues[key], !options.isEmpty else {
+                return nil
+            }
+            return VariantAxisGroup(key: key, label: label, options: options)
+        }
+    }
+
+    /// Returns the map of axisKey -> normalized value for a given SKU.
+    func axisValues(for sku: ProductSkuOption?) -> [String: String] {
+        guard let sku else { return [:] }
+        var map: [String: String] = [:]
+        for spec in sku.variantSpecs {
+            let key = (spec.key ?? spec.name).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let val = spec.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !key.isEmpty, !val.isEmpty {
+                map[key] = val
+            }
+        }
+        return map
+    }
+
+    /// True when at least one SKU has `value` for `axisKey` while matching all other currently selected axes.
+    func isAxisOptionCompatible(axisKey: String, value: String, currentSku: ProductSkuOption?) -> Bool {
+        let currentMap = axisValues(for: currentSku)
+        let targetValue = value.lowercased()
+        return skus.contains { sku in
+            let skuMap = axisValues(for: sku)
+            guard skuMap[axisKey]?.lowercased() == targetValue else { return false }
+            for (otherKey, otherVal) in currentMap where otherKey != axisKey {
+                if skuMap[otherKey]?.lowercased() != otherVal.lowercased() {
+                    return false
+                }
+            }
+            return true
+        }
+    }
+
+    /// Finds the best SKU index when selecting `value` for `axisKey`, maximizing overlap with the current SKU's other axes.
+    func bestSkuIndex(selectingAxis axisKey: String, value: String, currentSku: ProductSkuOption?) -> Int? {
+        let currentMap = axisValues(for: currentSku)
+        let targetValue = value.lowercased()
+        var bestIndex: Int?
+        var bestScore = -1
+
+        for (idx, sku) in skus.enumerated() {
+            let skuMap = axisValues(for: sku)
+            guard skuMap[axisKey]?.lowercased() == targetValue else { continue }
+            var score = sku.isAvailable ? 1 : 0
+            for (otherKey, otherVal) in currentMap where otherKey != axisKey {
+                if skuMap[otherKey]?.lowercased() == otherVal.lowercased() {
+                    score += 10
+                }
+            }
+            if score > bestScore {
+                bestScore = score
+                bestIndex = idx
+            }
+        }
+        return bestIndex
+    }
+}
+
+typealias BooleanValue = Bool
+
+struct CatalogFacet: Identifiable, Hashable, Sendable {
+    var id: String { key }
+    let key: String
+    let label: String
+    var unit: String? = nil
+    var isFilterable: Bool = true
+    var values: [String] = []
+}
+
+struct IdeaBoard: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    var productIds: [String] = []
+    var projectId: String? = nil
+    var description: String? = nil
+    var coverImageUrl: String? = nil
+}
+
+struct ProjectSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    var description: String? = nil
+    let status: String
+    var projectType: String? = nil
+    var coverImageUrl: String? = nil
+    var organizationName: String? = nil
+    var city: String? = nil
+    var state: String? = nil
+    var postalCode: String? = nil
+    var spaceCount: Int = 0
+    var skuCount: Int = 0
+    var rfqCount: Int = 0
+    var estimatedTotal: String? = nil
+    var thumbnailUrls: [String] = []
+}
+
+struct ProjectSpaceItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let floor: String
+    let area: String
+    var documents: [ProductAttachment] = []
+}
+
+struct ProjectBoqSku: Identifiable, Hashable, Sendable {
+    let id: String
+    let productName: String
+    let skuCode: String
+    let brandName: String
+    let quantity: String
+    let unit: String
+    let status: String
+    var productSkuId: String = ""
+    var unitPrice: Double? = nil
+    var currency: String = "INR"
+    var imageUrl: String? = nil
+    var notes: String? = nil
+}
+
+struct RfqLineSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let productName: String
+    let skuCode: String
+    let quantity: String
+    let unit: String
+    var notes: String? = nil
+}
+
+struct DealerQuoteSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let dealerName: String
+    let city: String
+    let totalAmount: String
+    var deliveryDays: Int? = nil
+    var freightType: String? = nil
+    var paymentTerms: String? = nil
+    var deliveryTerms: String? = nil
+    let status: String
+    let validUntil: String
+}
+
+struct RfqSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    var description: String? = nil
+    let projectId: String
+    let projectName: String
+    let status: String
+    let lineCount: Int
+    let quotedDealers: Int
+    let invitedDealers: Int
+    let closesAtLabel: String
+    var bestQuoteAmount: String? = nil
+    var awardedDealerName: String? = nil
+    var lines: [RfqLineSummary] = []
+    var quotes: [DealerQuoteSummary] = []
+    var thumbnailUrls: [String] = []
+}
+
+struct OrderItemSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let productName: String
+    let skuCode: String
+    let quantity: String
+    let unit: String
+    let unitPrice: String
+    let totalPrice: String
+    let deliveryTerms: String
+}
+
+struct OrderFulfillmentSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let dealerName: String
+    let status: String
+    var vehicleType: String? = nil
+    var vehicleNumber: String? = nil
+    var driverName: String? = nil
+    var trackingNumber: String? = nil
+    var notes: String? = nil
+}
+
+struct OrderSummary: Identifiable, Hashable, Sendable {
+    let id: String
+    let orderNumber: String
+    let projectId: String
+    let projectName: String
+    let dealerName: String
+    let status: String
+    let paymentStatus: String
+    let paymentMethod: String
+    let totalAmount: String
+    let expectedDelivery: String
+    let shippingCity: String
+    var shippingAddressDetail: String? = nil
+    var itemCount: Int = 0
+    var items: [OrderItemSummary] = []
+    var fulfillments: [OrderFulfillmentSummary] = []
+    var thumbnailUrls: [String] = []
+}
+
+struct ProjectDetailData: Sendable {
+    let summary: ProjectSummary
+    let spaces: [ProjectSpaceItem]
+    let skus: [ProjectBoqSku]
+    let rfqs: [RfqSummary]
+    let orders: [OrderSummary]
+}
+
+struct AccountProfile: Identifiable, Sendable {
+    let id: String
+    let displayName: String
+    let email: String
+    var phone: String? = nil
+    let roles: [String]
+    var companyName: String? = nil
+    var designation: String? = nil
+    var location: String? = nil
+    var verificationStatus: String? = nil
+}
+
+struct PageResult<T: Sendable>: Sendable {
+    let items: [T]
+    let hasNextPage: Bool
+    let endCursor: String?
+}
+
+enum BuildoseFormatters {
+    static func currencyAmount(currency: String, amount: String) -> String {
+        let trimmed = amount.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Price on request" }
+        let symbol: String
+        switch currency.uppercased() {
+        case "INR": symbol = "₹"
+        case "USD": symbol = "$"
+        case "EUR": symbol = "€"
+        default: symbol = "\(currency) "
+        }
+        return "\(symbol)\(trimmed)"
+    }
+
+    static func isoDateLabel(_ iso: String?) -> String {
+        guard let iso, !iso.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "Not scheduled"
+        }
+        return String(iso.split(separator: "T", maxSplits: 1).first ?? Substring(iso))
+    }
+
+    static func humanStatus(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "_", with: " ")
+            .capitalized
+    }
+}

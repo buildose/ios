@@ -1,0 +1,439 @@
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(AppEnvironment.self) private var env
+    let onSelectCategory: (CatalogCategory) -> Void
+    let onSelectBrand: (BrandSummary) -> Void
+    let onExploreCatalog: () -> Void
+
+    @State private var categories: [CatalogCategory] = []
+    @State private var brands: [BrandSummary] = []
+    @State private var dealers: [ProductDealerItem] = []
+    @State private var featuredProducts: [ProductItem] = []
+    @State private var forYouProducts: [ProductItem] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @State private var showLocationSheet = false
+    @State private var customPin = ""
+
+    private var serviceCities: [String] {
+        var seen = Set<String>()
+        var result: [String] = []
+        for dealer in dealers {
+            let label = [dealer.city, dealer.state]
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: ", ")
+            guard !label.isEmpty, seen.insert(label.lowercased()).inserted else { continue }
+            result.append(label)
+        }
+        return result.sorted()
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
+                    locationBar
+                    heroBanner
+
+                    if let errorMessage, categories.isEmpty && featuredProducts.isEmpty {
+                        ContentUnavailableView {
+                            Label("Unable to Load", systemImage: "wifi.exclamationmark")
+                        } description: {
+                            Text(errorMessage)
+                        } actions: {
+                            Button("Try Again") { Task { await load() } }
+                                .buttonStyle(.borderedProminent)
+                                .tint(BuildoseColor.signalOrange)
+                        }
+                        .padding(.top, 24)
+                    } else {
+                        if !categories.isEmpty {
+                            categoriesSection
+                        }
+                        if !featuredProducts.isEmpty {
+                            featuredSection
+                        }
+                        if !forYouProducts.isEmpty {
+                            forYouSection
+                        }
+                        if !brands.isEmpty {
+                            brandsSection
+                        }
+                    }
+
+                    shortlistCard
+                }
+                .padding(.bottom, BuildoseSpacing.xl)
+            }
+            .background(BuildoseColor.paper)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    BuildoseWordmark(height: 22)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        IdeaBoardsView()
+                    } label: {
+                        Image(systemName: "bookmark.circle")
+                            .font(.title3)
+                            .foregroundStyle(BuildoseColor.ink)
+                    }
+                    .accessibilityLabel("Saved Boards")
+                }
+            }
+            .refreshable {
+                await load()
+            }
+            .task {
+                if categories.isEmpty {
+                    await load()
+                }
+            }
+            .sheet(isPresented: $showLocationSheet) {
+                locationPickerSheet
+            }
+        }
+    }
+
+    private var locationBar: some View {
+        Button {
+            showLocationSheet = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(BuildoseColor.signalOrange)
+                Text("Delivering to")
+                    .font(.caption)
+                    .foregroundStyle(BuildoseColor.inkMuted)
+                Text(env.selectedLocation)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(BuildoseColor.ink)
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(BuildoseColor.inkMuted)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous)
+                    .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
+            )
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, BuildoseSpacing.md)
+        .padding(.top, 4)
+    }
+
+    private var heroBanner: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("ARCHITECTURAL SPECIFICATION")
+                .font(.caption2.weight(.bold))
+                .tracking(1.1)
+                .foregroundStyle(BuildoseColor.terracotta)
+
+            Text("Source building materials with spec-grade precision.")
+                .font(.title2.weight(.bold))
+                .foregroundStyle(BuildoseColor.bandInk)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("Explore verified brands, compare technical finishes, pin SKUs to BOQs, and request dealer quotes in one workspace.")
+                .font(.subheadline)
+                .foregroundStyle(BuildoseColor.bandMute)
+
+            HStack(spacing: 10) {
+                Button(action: onExploreCatalog) {
+                    Label("Explore Catalog", systemImage: "arrow.right")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 4)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(BuildoseColor.terracotta)
+
+                if !env.auth.isAuthenticated {
+                    Button {
+                        Task { await env.auth.signIn() }
+                    } label: {
+                        Text("Sign In")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(BuildoseColor.bandInk)
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [BuildoseColor.obsidian, BuildoseColor.bandSurface],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: BuildoseRadius.lg, style: .continuous)
+        )
+        .padding(.horizontal, BuildoseSpacing.md)
+    }
+
+    private var categoriesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Trade Categories")
+                    .font(.headline)
+                    .foregroundStyle(BuildoseColor.ink)
+                Spacer()
+                Button("See All", action: onExploreCatalog)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(BuildoseColor.signalOrange)
+            }
+            .padding(.horizontal, BuildoseSpacing.md)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(categories) { category in
+                        Button {
+                            onSelectCategory(category)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                CachedAsyncImage(urlString: category.imageUrl)
+                                    .frame(width: 112, height: 84)
+                                    .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                                Text(category.name)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(BuildoseColor.ink)
+                                    .lineLimit(1)
+                                    .frame(width: 112, alignment: .leading)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, BuildoseSpacing.md)
+            }
+        }
+    }
+
+    private var featuredSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Featured Materials")
+                    .font(.headline)
+                    .foregroundStyle(BuildoseColor.ink)
+                Spacer()
+                if isLoading {
+                    ProgressView().scaleEffect(0.8)
+                }
+            }
+            .padding(.horizontal, BuildoseSpacing.md)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(featuredProducts) { product in
+                        NavigationLink {
+                            ProductDetailView(product: product)
+                        } label: {
+                            MaterialCardView(
+                                product: product,
+                                isSaved: env.savedProductIds.contains(product.id),
+                                isComparing: env.compareProducts.contains(where: { $0.id == product.id }),
+                                onToggleSave: { Task { await env.toggleSaved(productId: product.id) } },
+                                onToggleCompare: { env.toggleCompare(product: product) }
+                            )
+                            .frame(width: 184)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, BuildoseSpacing.md)
+            }
+        }
+    }
+
+    private var brandsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Verified Brands")
+                .font(.headline)
+                .foregroundStyle(BuildoseColor.ink)
+                .padding(.horizontal, BuildoseSpacing.md)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(brands.prefix(12)) { brand in
+                        NavigationLink {
+                            BrandDetailView(brand: brand)
+                        } label: {
+                            VStack(spacing: 8) {
+                                CachedAsyncImage(urlString: brand.logoUrl ?? brand.coverImageUrl, contentMode: .fit, placeholderColor: BuildoseColor.surfaceLow)
+                                    .frame(width: 96, height: 52)
+                                    .padding(8)
+                                    .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous)
+                                            .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
+                                    )
+
+                                HStack(spacing: 3) {
+                                    Text(brand.name)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(BuildoseColor.ink)
+                                        .lineLimit(1)
+                                    if brand.isVerified {
+                                        Image(systemName: "checkmark.seal.fill")
+                                            .font(.caption2)
+                                            .foregroundStyle(BuildoseColor.blueprintTeal)
+                                    }
+                                }
+                                .frame(width: 112)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, BuildoseSpacing.md)
+            }
+        }
+    }
+
+    private var forYouSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Recommended For You")
+                .font(.headline)
+                .foregroundStyle(BuildoseColor.ink)
+                .padding(.horizontal, BuildoseSpacing.md)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(forYouProducts) { product in
+                        NavigationLink {
+                            ProductDetailView(product: product)
+                        } label: {
+                            MaterialCardView(
+                                product: product,
+                                isSaved: env.savedProductIds.contains(product.id),
+                                isComparing: env.compareProducts.contains(where: { $0.id == product.id }),
+                                onToggleSave: { Task { await env.toggleSaved(productId: product.id) } },
+                                onToggleCompare: { env.toggleCompare(product: product) }
+                            )
+                            .frame(width: 184)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, BuildoseSpacing.md)
+            }
+        }
+    }
+
+    private var shortlistCard: some View {
+        NavigationLink {
+            IdeaBoardsView()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "bookmark.fill")
+                    .font(.title3)
+                    .foregroundStyle(BuildoseColor.signalOrange)
+                    .frame(width: 44, height: 44)
+                    .background(BuildoseColor.accentSoft, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Saved Shortlist & Boards")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(BuildoseColor.ink)
+                    Text("\(env.savedProductIds.count) saved material\(env.savedProductIds.count == 1 ? "" : "s") ready for specification")
+                        .font(.caption)
+                        .foregroundStyle(BuildoseColor.inkMuted)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(BuildoseColor.inkMuted)
+            }
+            .padding(14)
+            .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous)
+                    .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
+            )
+            .padding(.horizontal, BuildoseSpacing.md)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var locationPickerSheet: some View {
+        NavigationStack {
+            List {
+                Section("Enter Site PIN Code") {
+                    HStack {
+                        TextField("e.g. 560001", text: $customPin)
+                            .keyboardType(.numberPad)
+                        Button("Apply") {
+                            let trimmed = customPin.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !trimmed.isEmpty {
+                                env.selectedLocation = "PIN · \(trimmed)"
+                                showLocationSheet = false
+                            }
+                        }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(BuildoseColor.signalOrange)
+                    }
+                }
+                Section("Dealer Service Cities") {
+                    if serviceCities.isEmpty {
+                        Text("Enter your site PIN code above to check local dealer coverage.")
+                            .font(.caption)
+                            .foregroundStyle(BuildoseColor.inkMuted)
+                    } else {
+                        ForEach(serviceCities, id: \.self) { city in
+                            Button {
+                                env.selectedLocation = city
+                                showLocationSheet = false
+                            } label: {
+                                HStack {
+                                    Text(city)
+                                        .foregroundStyle(BuildoseColor.ink)
+                                    Spacer()
+                                    if env.selectedLocation == city {
+                                        Image(systemName: "checkmark")
+                                            .foregroundStyle(BuildoseColor.signalOrange)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Delivery Location")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { showLocationSheet = false }
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func load() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            async let filtersTask = env.catalogRepository.fetchFilters()
+            async let productsTask = env.catalogRepository.fetchProductsSearch(featured: true, sortBy: .featured, first: 16)
+            async let forYouTask: PageResult<ProductItem>? = try? await env.catalogRepository.fetchForYou(first: 12)
+            let (filters, productsPage, forYouPage) = try await (filtersTask, productsTask, forYouTask)
+            self.categories = filters.categories
+            self.brands = filters.brands
+            self.dealers = filters.dealers
+            self.featuredProducts = productsPage.items
+            self.forYouProducts = forYouPage?.items ?? []
+        } catch {
+            self.errorMessage = error.localizedDescription
+        }
+    }
+}

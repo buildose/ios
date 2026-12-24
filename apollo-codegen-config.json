@@ -1,0 +1,27 @@
+{
+  "schemaNamespace": "BuildoseAPI",
+  "input": {
+    "operationSearchPaths": [
+      "Buildose/Core/Networking/Operations/*.graphql"
+    ],
+    "schemaSearchPaths": [
+      "Buildose/Core/Networking/buildose.graphqls"
+    ]
+  },
+  "output": {
+    "testMocks": {
+      "none": {}
+    },
+    "schemaTypes": {
+      "path": "Buildose/Core/Networking/Generated",
+      "moduleType": {
+        "embeddedInTarget": {
+          "name": "Buildose"
+        }
+      }
+    },
+    "operations": {
+      "inSchemaModule": {}
+    }
+  }
+}

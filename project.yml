@@ -1,0 +1,85 @@
+name: Buildose
+options:
+  bundleIdPrefix: com.buildose
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+  groupSortPosition: top
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.10"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    DEVELOPMENT_LANGUAGE: en
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Buildose
+    TARGETED_DEVICE_FAMILY: "1,2"
+
+configs:
+  Debug: debug
+  Release: release
+
+packages:
+  Nuke:
+    url: https://github.com/kean/Nuke.git
+    from: 12.8.0
+  AppAuth:
+    url: https://github.com/openid/AppAuth-iOS.git
+    from: 1.7.6
+
+targets:
+  Buildose:
+    type: application
+    platform: iOS
+    sources:
+      - path: Buildose
+        excludes:
+          - "**/*.graphqls"
+    dependencies:
+      - package: Nuke
+        product: Nuke
+      - package: Nuke
+        product: NukeUI
+      - package: AppAuth
+        product: AppAuth
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.buildose.ios
+        INFOPLIST_FILE: Buildose/Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited)
+      configs:
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: -Onone
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: -O
+          SWIFT_COMPILATION_MODE: wholemodule
+          ENABLE_NS_ASSERTIONS: NO
+    scheme:
+      testTargets:
+        - BuildoseTests
+      gatherCoverageData: false
+
+  BuildoseTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: BuildoseTests
+    dependencies:
+      - target: Buildose
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.buildose.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Buildose.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Buildose"
+        BUNDLE_LOADER: "$(TEST_HOST)"
