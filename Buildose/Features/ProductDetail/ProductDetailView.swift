@@ -15,6 +15,10 @@ struct ProductDetailView: View {
     @State private var showAddToBoqSheet = false
     @State private var boqSuccessToast: String?
 
+    private let relatedColumns = [
+        GridItem(.adaptive(minimum: 168, maximum: 260), spacing: 12),
+    ]
+
     init(product: ProductItem) {
         self.initialProduct = product
         self._product = State(initialValue: product)
@@ -511,27 +515,24 @@ struct ProductDetailView: View {
             }
 
             if !relatedProducts.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 14) {
-                        ForEach(relatedProducts) { item in
-                            NavigationLink {
-                                ProductDetailView(product: item)
-                            } label: {
-                                MaterialCardView(
-                                    product: item,
-                                    isSaved: env.savedProductIds.contains(item.id),
-                                    isComparing: env.compareProducts.contains(where: { $0.id == item.id }),
-                                    onToggleSave: { Task { await env.toggleSaved(productId: item.id) } },
-                                    onToggleCompare: { env.toggleCompare(product: item) }
-                                )
-                                .frame(width: 184)
-                            }
-                            .buttonStyle(.plain)
+                LazyVGrid(columns: relatedColumns, spacing: 12) {
+                    ForEach(relatedProducts) { item in
+                        NavigationLink {
+                            ProductDetailView(product: item)
+                        } label: {
+                            MaterialCardView(
+                                product: item,
+                                isSaved: env.savedProductIds.contains(item.id),
+                                isComparing: env.compareProducts.contains(where: { $0.id == item.id }),
+                                onToggleSave: { Task { await env.toggleSaved(productId: item.id) } },
+                                onToggleCompare: { env.toggleCompare(product: item) }
+                            )
                         }
+                        .buttonStyle(.plain)
                     }
-                    .padding(.horizontal, BuildoseSpacing.md)
-                    .padding(.vertical, 4)
                 }
+                .padding(.horizontal, BuildoseSpacing.md)
+                .padding(.vertical, 4)
             }
         }
     }
