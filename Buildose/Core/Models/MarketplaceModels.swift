@@ -42,8 +42,8 @@ struct CatalogCategory: Identifiable, Hashable, Sendable {
     let name: String
     let slug: String
     let isRoot: Bool
-    var description: String? = nil
-    var imageUrl: String? = nil
+    var description: String?
+    var imageUrl: String?
     var children: [CatalogCategory] = []
 }
 
@@ -53,8 +53,8 @@ struct BrandSummary: Identifiable, Hashable, Sendable {
     let slug: String
     let tagline: String
     let isVerified: Bool
-    var logoUrl: String? = nil
-    var coverImageUrl: String? = nil
+    var logoUrl: String?
+    var coverImageUrl: String?
 }
 
 struct BrandDetailData: Identifiable, Sendable {
@@ -69,7 +69,7 @@ struct BrandDetailData: Identifiable, Sendable {
     var dealers: [ProductDealerItem] = []
     var products: [ProductItem] = []
     var hasNextPage: Bool = false
-    var endCursor: String? = nil
+    var endCursor: String?
 }
 
 struct ProductAttachment: Identifiable, Hashable, Sendable {
@@ -78,13 +78,18 @@ struct ProductAttachment: Identifiable, Hashable, Sendable {
     let contentType: String
     let byteSize: Int
     let url: String
-    var previewUrl: String? = nil
+    var previewUrl: String?
 
-    var formattedSize: String {
+    private static let sizeFormatter: ByteCountFormatter = {
+        // swiftlint:disable:next no_formatter_in_swiftui_body
         let formatter = ByteCountFormatter()
         formatter.allowedUnits = [.useKB, .useMB]
         formatter.countStyle = .file
-        return formatter.string(fromByteCount: Int64(byteSize))
+        return formatter
+    }()
+
+    var formattedSize: String {
+        Self.sizeFormatter.string(fromByteCount: Int64(byteSize))
     }
 }
 
@@ -92,8 +97,8 @@ struct ProductSpecItem: Identifiable, Hashable, Sendable {
     var id: String { key ?? "\(name):\(value)" }
     let name: String
     let value: String
-    var unit: String? = nil
-    var key: String? = nil
+    var unit: String?
+    var key: String?
 
     var displayValue: String {
         if let unit, !unit.isEmpty {
@@ -111,7 +116,7 @@ struct ProductSkuOption: Identifiable, Hashable, Sendable {
     let pricePerUnit: String
     let unit: String
     let isAvailable: Bool
-    var swatchColorHex: String? = nil
+    var swatchColorHex: String?
     var imageUrls: [String] = []
     var specOverrides: [String: String] = [:]
     var variantSpecs: [ProductSpecItem] = []
@@ -143,7 +148,7 @@ struct ProductItem: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     let brandName: String
-    var categoryId: String? = nil
+    var categoryId: String?
     let categoryName: String
     let shortDescription: String
     let startingPrice: String
@@ -155,12 +160,12 @@ struct ProductItem: Identifiable, Hashable, Sendable {
     var dealers: [ProductDealerItem] = []
     var imageUrls: [String] = []
     var thumbnailUrls: [String] = []
-    var primaryAspectRatio: CGFloat? = nil
+    var primaryAspectRatio: CGFloat?
     var documents: [ProductAttachment] = []
     var isFavorited: Bool = false
-    var tagline: String? = nil
-    var brandId: String? = nil
-    var slug: String? = nil
+    var tagline: String?
+    var brandId: String?
+    var slug: String?
 
     var numericStartingPrice: Double? {
         let digits = startingPrice.filter { $0.isNumber || $0 == "." }
@@ -207,13 +212,12 @@ struct ProductItem: Identifiable, Hashable, Sendable {
             }
         }
         if label.isEmpty { label = "Option" }
-        let key: String
-        if let explicitKey = spec.key?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !explicitKey.isEmpty,
-           !explicitKey.contains(":") {
-            key = explicitKey.lowercased()
+        let key: String = if let explicitKey = spec.key?.trimmingCharacters(in: .whitespacesAndNewlines),
+                             !explicitKey.isEmpty,
+                             !explicitKey.contains(":") {
+            explicitKey.lowercased()
         } else {
-            key = label.lowercased()
+            label.lowercased()
         }
         return (key, label)
     }
@@ -241,7 +245,8 @@ struct ProductItem: Identifiable, Hashable, Sendable {
 
                 let normalizedValue = rawValue.lowercased()
                 if seenValues[axisKey]?.insert(normalizedValue).inserted == true {
-                    let swatch = (axisKey.contains("color") || axisKey.contains("colour") || axisKey.contains("shade") || axisKey.contains("finish"))
+                    let swatch = (axisKey.contains("color") || axisKey.contains("colour") || axisKey.contains("shade") || axisKey
+                        .contains("finish"))
                         ? sku.swatchColorHex
                         : nil
                     axisValues[axisKey]?.append(
@@ -320,7 +325,7 @@ struct CatalogFacet: Identifiable, Hashable, Sendable {
     var id: String { key }
     let key: String
     let label: String
-    var unit: String? = nil
+    var unit: String?
     var isFilterable: Bool = true
     var values: [String] = []
 }
@@ -329,26 +334,26 @@ struct IdeaBoard: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     var productIds: [String] = []
-    var projectId: String? = nil
-    var description: String? = nil
-    var coverImageUrl: String? = nil
+    var projectId: String?
+    var description: String?
+    var coverImageUrl: String?
 }
 
 struct ProjectSummary: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
-    var description: String? = nil
+    var description: String?
     let status: String
-    var projectType: String? = nil
-    var coverImageUrl: String? = nil
-    var organizationName: String? = nil
-    var city: String? = nil
-    var state: String? = nil
-    var postalCode: String? = nil
+    var projectType: String?
+    var coverImageUrl: String?
+    var organizationName: String?
+    var city: String?
+    var state: String?
+    var postalCode: String?
     var spaceCount: Int = 0
     var skuCount: Int = 0
     var rfqCount: Int = 0
-    var estimatedTotal: String? = nil
+    var estimatedTotal: String?
     var thumbnailUrls: [String] = []
 }
 
@@ -369,12 +374,12 @@ struct ProjectBoqSku: Identifiable, Hashable, Sendable {
     let unit: String
     let status: String
     var productSkuId: String = ""
-    var unitPrice: Double? = nil
+    var unitPrice: Double?
     var currency: String = "INR"
-    var imageUrl: String? = nil
-    var notes: String? = nil
-    var spaceId: String? = nil
-    var spaceName: String? = nil
+    var imageUrl: String?
+    var notes: String?
+    var spaceId: String?
+    var spaceName: String?
 }
 
 struct ArchitecturalColorOption: Identifiable, Hashable, Sendable {
@@ -401,7 +406,7 @@ struct RfqLineSummary: Identifiable, Hashable, Sendable {
     let skuCode: String
     let quantity: String
     let unit: String
-    var notes: String? = nil
+    var notes: String?
 }
 
 struct DealerQuoteSummary: Identifiable, Hashable, Sendable {
@@ -409,10 +414,10 @@ struct DealerQuoteSummary: Identifiable, Hashable, Sendable {
     let dealerName: String
     let city: String
     let totalAmount: String
-    var deliveryDays: Int? = nil
-    var freightType: String? = nil
-    var paymentTerms: String? = nil
-    var deliveryTerms: String? = nil
+    var deliveryDays: Int?
+    var freightType: String?
+    var paymentTerms: String?
+    var deliveryTerms: String?
     let status: String
     let validUntil: String
 }
@@ -420,7 +425,7 @@ struct DealerQuoteSummary: Identifiable, Hashable, Sendable {
 struct RfqSummary: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
-    var description: String? = nil
+    var description: String?
     let projectId: String
     let projectName: String
     let status: String
@@ -428,8 +433,8 @@ struct RfqSummary: Identifiable, Hashable, Sendable {
     let quotedDealers: Int
     let invitedDealers: Int
     let closesAtLabel: String
-    var bestQuoteAmount: String? = nil
-    var awardedDealerName: String? = nil
+    var bestQuoteAmount: String?
+    var awardedDealerName: String?
     var lines: [RfqLineSummary] = []
     var quotes: [DealerQuoteSummary] = []
     var thumbnailUrls: [String] = []
@@ -450,11 +455,11 @@ struct OrderFulfillmentSummary: Identifiable, Hashable, Sendable {
     let id: String
     let dealerName: String
     let status: String
-    var vehicleType: String? = nil
-    var vehicleNumber: String? = nil
-    var driverName: String? = nil
-    var trackingNumber: String? = nil
-    var notes: String? = nil
+    var vehicleType: String?
+    var vehicleNumber: String?
+    var driverName: String?
+    var trackingNumber: String?
+    var notes: String?
 }
 
 struct OrderSummary: Identifiable, Hashable, Sendable {
@@ -469,7 +474,7 @@ struct OrderSummary: Identifiable, Hashable, Sendable {
     let totalAmount: String
     let expectedDelivery: String
     let shippingCity: String
-    var shippingAddressDetail: String? = nil
+    var shippingAddressDetail: String?
     var itemCount: Int = 0
     var items: [OrderItemSummary] = []
     var fulfillments: [OrderFulfillmentSummary] = []
@@ -488,12 +493,12 @@ struct AccountProfile: Identifiable, Sendable {
     let id: String
     let displayName: String
     let email: String
-    var phone: String? = nil
+    var phone: String?
     let roles: [String]
-    var companyName: String? = nil
-    var designation: String? = nil
-    var location: String? = nil
-    var verificationStatus: String? = nil
+    var companyName: String?
+    var designation: String?
+    var location: String?
+    var verificationStatus: String?
 }
 
 struct PageResult<T: Sendable>: Sendable {
@@ -510,12 +515,11 @@ enum BuildoseFormatters {
         if let value = Double(numericClean), value <= 0 {
             return "Price on request"
         }
-        let symbol: String
-        switch currency.uppercased() {
-        case "INR": symbol = "₹"
-        case "USD": symbol = "$"
-        case "EUR": symbol = "€"
-        default: symbol = "\(currency) "
+        let symbol = switch currency.uppercased() {
+        case "INR": "₹"
+        case "USD": "$"
+        case "EUR": "€"
+        default: "\(currency) "
         }
         return "\(symbol)\(trimmed)"
     }

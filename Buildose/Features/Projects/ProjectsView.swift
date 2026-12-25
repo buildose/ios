@@ -17,7 +17,7 @@ struct ProjectsView: View {
                     ) {
                         Task { await env.auth.signIn() }
                     }
-                } else if isLoading && projects.isEmpty {
+                } else if isLoading, projects.isEmpty {
                     ProgressView("Loading projects…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(BuildoseColor.paper)
@@ -171,7 +171,7 @@ struct ProjectDetailView: View {
             .padding(.vertical, 10)
             .background(BuildoseColor.cardSurface)
 
-            if isLoading && detail == nil {
+            if isLoading, detail == nil {
                 ProgressView("Loading project…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let detail {
@@ -336,7 +336,10 @@ struct ProjectDetailView: View {
                                 }
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
-                                .background(BuildoseColor.surfaceLow, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                                .background(
+                                    BuildoseColor.surfaceLow,
+                                    in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous)
+                                )
                                 .foregroundStyle(BuildoseColor.ink)
                             }
                             .buttonStyle(.plain)
@@ -541,7 +544,7 @@ struct CreateSpaceSheet: View {
                         .frame(width: 120)
                     }
                     TextField("Notes (optional)", text: $notes, axis: .vertical)
-                        .lineLimit(2...4)
+                        .lineLimit(2 ... 4)
                 }
                 if let errorMessage {
                     Section {
@@ -609,7 +612,7 @@ struct CreateRfqSheet: View {
                 }
                 Section("RFQ Details") {
                     TextField("Requirement / message for dealers", text: $message, axis: .vertical)
-                        .lineLimit(3...6)
+                        .lineLimit(3 ... 6)
                     DatePicker("Required By", selection: $requiredBy, displayedComponents: .date)
                 }
                 if let errorMessage {
@@ -635,17 +638,22 @@ struct CreateRfqSheet: View {
         .presentationDetents([.medium])
     }
 
+    private static let isoDateFormatter: ISO8601DateFormatter = {
+        // swiftlint:disable:next no_formatter_in_swiftui_body
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        return formatter
+    }()
+
     private func submit() async {
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withFullDate]
         do {
             _ = try await env.procurementRepository.createRfq(
                 projectId: projectId,
                 message: message.trimmingCharacters(in: .whitespacesAndNewlines),
-                requiredBy: formatter.string(from: requiredBy)
+                requiredBy: Self.isoDateFormatter.string(from: requiredBy)
             )
             BuildoseHaptics.notification(.success)
             onCreated()

@@ -4,7 +4,7 @@ DESTINATION ?= generic/platform=iOS Simulator
 DERIVED_DATA := build/DerivedData
 DEVELOPER_DIR ?= $(shell [ -d /Applications/Xcode.app/Contents/Developer ] && echo /Applications/Xcode.app/Contents/Developer || xcode-select -p)
 
-.PHONY: help generate open resolve build test clean apollo ci
+.PHONY: help generate open resolve build test clean apollo lint format ci
 
 help: ## Show available Make targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -47,4 +47,11 @@ apollo: ## Generate typed Apollo iOS GraphQL models (requires apollo-ios-cli)
 clean: ## Remove generated Xcode project and build artifacts
 	rm -rf $(DERIVED_DATA) build $(PROJECT)
 
-ci: build ## Run CI verification locally
+lint: ## Run SwiftLint and SwiftFormat checks
+	DYLD_FRAMEWORK_PATH="$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib" swiftlint lint --config .swiftlint.yml
+	swiftformat . --config .swiftformat --lint
+
+format: ## Format Swift files using SwiftFormat
+	swiftformat . --config .swiftformat
+
+ci: lint build ## Run CI verification locally
