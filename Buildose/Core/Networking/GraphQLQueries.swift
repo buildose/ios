@@ -551,4 +551,26 @@ enum GraphQLQueries {
       }
     }
     """
+
+    static let getHomeDiscovery = """
+    query GetHomeDiscovery {
+      styleCollections(limit: 12) {
+        id name description coverImageUrl
+        brand { id name }
+      }
+      topics(limit: 12) {
+        id title slug axis coverImageUrl
+      }
+      brandVideos(limit: 12) {
+        id title videoType youtubeUrl
+        brand { id name }
+      }
+      upcomingEvents(limit: 6) {
+        id title slug description location eventUrl coverImageUrl startsAt
+      }
+      activeCompetitions(limit: 6) {
+        id title slug description kind prize entryUrl coverImageUrl submissionsCloseAt
+      }
+    }
+    """
 }

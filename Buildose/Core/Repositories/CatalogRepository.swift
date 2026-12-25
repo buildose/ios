@@ -216,6 +216,71 @@ final class CatalogRepository: Sendable {
         return data.dict("relatedProducts")?.dictArray("nodes").map { Self.parseProduct($0, detailed: false) } ?? []
     }
 
+    func fetchHomeDiscovery() async throws -> HomeDiscoveryData {
+        let data = try await client.execute(query: GraphQLQueries.getHomeDiscovery)
+        let collections = data.dictArray("styleCollections").map { raw in
+            let brand = raw.dict("brand")
+            return StyleCollectionItem(
+                id: raw.str("id") ?? UUID().uuidString,
+                name: raw.str("name") ?? "Collection",
+                description: raw.str("description"),
+                coverImageUrl: raw.str("coverImageUrl"),
+                brandName: brand?.str("name") ?? "",
+                brandId: brand?.str("id")
+            )
+        }
+        let topics = data.dictArray("topics").map { raw in
+            TopicItem(
+                id: raw.str("id") ?? UUID().uuidString,
+                title: raw.str("title") ?? "Topic",
+                slug: raw.str("slug") ?? "",
+                axis: raw.str("axis") ?? "",
+                coverImageUrl: raw.str("coverImageUrl")
+            )
+        }
+        let videos = data.dictArray("brandVideos").map { raw in
+            BrandVideoItem(
+                id: raw.str("id") ?? UUID().uuidString,
+                title: raw.str("title") ?? "Video",
+                videoType: raw.str("videoType"),
+                youtubeUrl: raw.str("youtubeUrl") ?? "",
+                brandName: raw.dict("brand")?.str("name") ?? ""
+            )
+        }
+        let events = data.dictArray("upcomingEvents").map { raw in
+            EventItem(
+                id: raw.str("id") ?? UUID().uuidString,
+                title: raw.str("title") ?? "Event",
+                slug: raw.str("slug") ?? "",
+                description: raw.str("description"),
+                location: raw.str("location"),
+                eventUrl: raw.str("eventUrl"),
+                coverImageUrl: raw.str("coverImageUrl"),
+                startsAtLabel: BuildoseFormatters.isoDateLabel(raw.str("startsAt"))
+            )
+        }
+        let competitions = data.dictArray("activeCompetitions").map { raw in
+            CompetitionItem(
+                id: raw.str("id") ?? UUID().uuidString,
+                title: raw.str("title") ?? "Competition",
+                slug: raw.str("slug") ?? "",
+                description: raw.str("description"),
+                kind: raw.str("kind") ?? "competition",
+                prize: raw.str("prize"),
+                entryUrl: raw.str("entryUrl"),
+                coverImageUrl: raw.str("coverImageUrl"),
+                closesAtLabel: BuildoseFormatters.isoDateLabel(raw.str("submissionsCloseAt"))
+            )
+        }
+        return HomeDiscoveryData(
+            styleCollections: collections,
+            topics: topics,
+            brandVideos: videos,
+            upcomingEvents: events,
+            activeCompetitions: competitions
+        )
+    }
+
     func fetchIdeaBoards(projectId: String? = nil) async throws -> [IdeaBoard] {
         let data = try await client.execute(
             query: GraphQLQueries.getIdeaBoards,
@@ -278,7 +343,7 @@ final class CatalogRepository: Sendable {
     func addProductToBoard(boardId: String, productId: String) async throws -> IdeaBoard {
         let data = try await client.execute(
             query: GraphQLQueries.addProductToBoard,
-            variables: ["input": ["ideaBoardId": boardId, "productId": productId]]
+            variables: ["input": ["boardId": boardId, "productId": productId]]
         )
         guard let payload = data.dict("addProductToBoard"),
               payload.bool("success", default: false),
@@ -292,7 +357,7 @@ final class CatalogRepository: Sendable {
     func removeProductFromBoard(boardId: String, productId: String) async throws -> IdeaBoard {
         let data = try await client.execute(
             query: GraphQLQueries.removeProductFromBoard,
-            variables: ["input": ["ideaBoardId": boardId, "productId": productId]]
+            variables: ["input": ["boardId": boardId, "productId": productId]]
         )
         guard let payload = data.dict("removeProductFromBoard"),
               payload.bool("success", default: false),

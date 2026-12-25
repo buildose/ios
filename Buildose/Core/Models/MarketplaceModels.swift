@@ -536,3 +536,83 @@ enum BuildoseFormatters {
             .capitalized
     }
 }
+
+struct StyleCollectionItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let name: String
+    var description: String?
+    var coverImageUrl: String?
+    let brandName: String
+    var brandId: String?
+}
+
+struct TopicItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let slug: String
+    let axis: String
+    var coverImageUrl: String?
+}
+
+struct BrandVideoItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    var videoType: String?
+    let youtubeUrl: String
+    let brandName: String
+
+    var youtubeVideoId: String? {
+        guard let url = URL(string: youtubeUrl) else { return nil }
+        let host = (url.host ?? "").lowercased()
+        if host.contains("youtu.be") {
+            let id = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            return id.isEmpty ? nil : id
+        }
+        if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let v = components.queryItems?.first(where: { $0.name == "v" })?.value,
+           !v.isEmpty {
+            return v
+        }
+        let parts = url.pathComponents
+        if let idx = parts.firstIndex(where: { $0 == "embed" || $0 == "shorts" }), idx + 1 < parts.count {
+            return parts[idx + 1]
+        }
+        return nil
+    }
+
+    var thumbnailUrl: String? {
+        guard let id = youtubeVideoId else { return nil }
+        return "https://img.youtube.com/vi/\(id)/hqdefault.jpg"
+    }
+}
+
+struct EventItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let slug: String
+    var description: String?
+    var location: String?
+    var eventUrl: String?
+    var coverImageUrl: String?
+    let startsAtLabel: String
+}
+
+struct CompetitionItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let slug: String
+    var description: String?
+    let kind: String
+    var prize: String?
+    var entryUrl: String?
+    var coverImageUrl: String?
+    let closesAtLabel: String
+}
+
+struct HomeDiscoveryData: Sendable {
+    var styleCollections: [StyleCollectionItem] = []
+    var topics: [TopicItem] = []
+    var brandVideos: [BrandVideoItem] = []
+    var upcomingEvents: [EventItem] = []
+    var activeCompetitions: [CompetitionItem] = []
+}
