@@ -1,0 +1,34 @@
+name: Static Analysis (SwiftLint & SwiftFormat)
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: SwiftLint & SwiftFormat
+    runs-on: macos-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Install SwiftLint and SwiftFormat
+        run: brew install swiftlint swiftformat
+
+      - name: Run SwiftLint
+        run: swiftlint lint --config .swiftlint.yml
+
+      - name: Run SwiftFormat check
+        run: swiftformat . --config .swiftformat --lint

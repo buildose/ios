@@ -1,0 +1,13 @@
+--swiftversion 5.10
+--indent 4
+--tabwidth 4
+--maxwidth 140
+--wraparguments before-first
+--wrapparameters before-first
+--wrapcollections before-first
+--commas always
+--semicolons inline
+--trimwhitespace always
+--ifdef no-indent
+--exclude build,Buildose.xcodeproj,.build
+--disable trailingCommas,wrapMultilineStatementBraces,unusedArguments,redundantReturn,redundantSelf,hoistPatternLet,blankLinesAtStartOfScope,blankLinesAtEndOfScope
