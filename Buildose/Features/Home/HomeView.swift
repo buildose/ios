@@ -10,6 +10,7 @@ struct HomeView: View {
     @State private var brands: [BrandSummary] = []
     @State private var dealers: [ProductDealerItem] = []
     @State private var featuredProducts: [ProductItem] = []
+    @State private var newProducts: [ProductItem] = []
     @State private var forYouProducts: [ProductItem] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -35,6 +36,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
                     locationBar
+                    searchPromptBar
                     heroBanner
 
                     if let errorMessage, categories.isEmpty, featuredProducts.isEmpty {
@@ -55,11 +57,17 @@ struct HomeView: View {
                         if !featuredProducts.isEmpty {
                             featuredSection
                         }
+                        if !newProducts.isEmpty {
+                            newArrivalsSection
+                        }
                         if !forYouProducts.isEmpty {
                             forYouSection
                         }
                         if !brands.isEmpty {
                             brandsSection
+                        }
+                        if !dealers.isEmpty {
+                            dealersSection
                         }
                     }
 
@@ -128,6 +136,30 @@ struct HomeView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, BuildoseSpacing.md)
         .padding(.top, 4)
+    }
+
+    private var searchPromptBar: some View {
+        Button(action: onExploreCatalog) {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .font(.subheadline)
+                    .foregroundStyle(BuildoseColor.inkMuted)
+                Text("Search materials, brands, SKUs…")
+                    .font(.subheadline)
+                    .foregroundStyle(BuildoseColor.inkMuted)
+                Spacer()
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous)
+                    .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
+            )
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, BuildoseSpacing.md)
+        .accessibilityLabel("Search catalog materials, brands, or SKUs")
     }
 
     private var heroBanner: some View {
@@ -247,6 +279,88 @@ struct HomeView: View {
                             .frame(width: 184)
                         }
                         .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, BuildoseSpacing.md)
+            }
+        }
+    }
+
+    private var newArrivalsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("New Arrivals")
+                    .font(.headline)
+                    .foregroundStyle(BuildoseColor.ink)
+                Spacer()
+                Button("See All", action: onExploreCatalog)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(BuildoseColor.signalOrange)
+            }
+            .padding(.horizontal, BuildoseSpacing.md)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(newProducts) { product in
+                        NavigationLink {
+                            ProductDetailView(product: product)
+                        } label: {
+                            MaterialCardView(
+                                product: product,
+                                isSaved: env.savedProductIds.contains(product.id),
+                                isComparing: env.compareProducts.contains(where: { $0.id == product.id }),
+                                onToggleSave: { Task { await env.toggleSaved(productId: product.id) } },
+                                onToggleCompare: { env.toggleCompare(product: product) }
+                            )
+                            .frame(width: 184)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, BuildoseSpacing.md)
+            }
+        }
+    }
+
+    private var dealersSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Authorized Supply Dealers")
+                .font(.headline)
+                .foregroundStyle(BuildoseColor.ink)
+                .padding(.horizontal, BuildoseSpacing.md)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(dealers.prefix(12)) { dealer in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Text(dealer.name)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(BuildoseColor.ink)
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Image(systemName: "checkmark.seal.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(BuildoseColor.blueprintTeal)
+                            }
+                            let location = [dealer.city, dealer.state]
+                                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                                .filter { !$0.isEmpty }
+                                .joined(separator: ", ")
+                            if !location.isEmpty {
+                                Label(location, systemImage: "mappin.and.ellipse")
+                                    .font(.caption)
+                                    .foregroundStyle(BuildoseColor.inkMuted)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .padding(12)
+                        .frame(width: 210, alignment: .leading)
+                        .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous)
+                                .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
+                        )
                     }
                 }
                 .padding(.horizontal, BuildoseSpacing.md)
@@ -432,12 +546,17 @@ struct HomeView: View {
         do {
             async let filtersTask = env.catalogRepository.fetchFilters()
             async let productsTask = env.catalogRepository.fetchProductsSearch(featured: true, sortBy: .featured, first: 16)
+            async let newestTask: PageResult<ProductItem>? = try? await env.catalogRepository.fetchProductsSearch(
+                sortBy: .newest,
+                first: 12
+            )
             async let forYouTask: PageResult<ProductItem>? = try? await env.catalogRepository.fetchForYou(first: 12)
-            let (filters, productsPage, forYouPage) = try await (filtersTask, productsTask, forYouTask)
+            let (filters, productsPage, newestPage, forYouPage) = try await (filtersTask, productsTask, newestTask, forYouTask)
             self.categories = filters.categories
             self.brands = filters.brands
             self.dealers = filters.dealers
             self.featuredProducts = productsPage.items
+            self.newProducts = newestPage?.items ?? []
             self.forYouProducts = forYouPage?.items ?? []
         } catch {
             self.errorMessage = error.localizedDescription
