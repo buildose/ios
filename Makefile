@@ -49,7 +49,7 @@ clean: ## Remove generated Xcode project and build artifacts
 
 lint: ## Run SwiftLint and SwiftFormat checks
 	DYLD_FRAMEWORK_PATH="$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib" swiftlint lint --config .swiftlint.yml
-	swiftformat . --config .swiftformat --lint
+	swiftformat . --config .swiftformat --cache ignore --lint
 
 format: ## Format Swift files using SwiftFormat
 	swiftformat . --config .swiftformat

@@ -152,7 +152,7 @@ final class AuthSession: NSObject {
                     self.currentAuthorizationFlow = nil
                     if let error {
                         let nsError = error as NSError
-                        if nsError.domain == OIDGeneralErrorDomain && nsError.code == OIDErrorCode.userCanceledAuthorizationFlow.rawValue {
+                        if nsError.domain == OIDGeneralErrorDomain, nsError.code == OIDErrorCode.userCanceledAuthorizationFlow.rawValue {
                             self.state = .unauthenticated
                         } else {
                             self.state = .error(error.localizedDescription)

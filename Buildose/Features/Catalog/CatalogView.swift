@@ -54,7 +54,7 @@ struct CatalogView: View {
                 filterBar
 
                 ScrollView {
-                    if isLoading && products.isEmpty {
+                    if isLoading, products.isEmpty {
                         ProgressView("Loading materials…")
                             .padding(.top, 60)
                     } else if let errorMessage, products.isEmpty {
@@ -498,7 +498,6 @@ private struct PlatformSearchableModifier: ViewModifier {
     @Binding var text: String
     let prompt: String
 
-    @ViewBuilder
     func body(content: Content) -> some View {
         if isEnabled {
             content.searchable(text: $text, prompt: prompt)
@@ -549,67 +548,67 @@ struct MaterialCompareSheet: View {
                 }
 
                 ScrollView([.vertical, .horizontal]) {
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
-                    GridRow {
-                        Text("Material")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(BuildoseColor.inkMuted)
-                            .frame(width: 104, alignment: .leading)
-                        ForEach(products) { product in
-                            VStack(alignment: .leading, spacing: 6) {
-                                CachedAsyncImage(urlString: product.thumbnailUrls.first)
-                                    .frame(width: 140, height: 100)
-                                    .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
-                                Text(product.brandName.uppercased())
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(BuildoseColor.inkMuted)
-                                Text(product.name)
-                                    .font(.subheadline.weight(.semibold))
-                                    .lineLimit(2)
-                                    .frame(width: 140, alignment: .leading)
-                            }
-                        }
-                    }
-
-                    Divider()
-
-                    GridRow {
-                        Text("Starting Price")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BuildoseColor.inkMuted)
-                        ForEach(products) { product in
-                            Text("\(product.startingPrice) / \(product.unit)")
-                                .font(.subheadline.weight(.bold).monospacedDigit())
-                                .frame(width: 140, alignment: .leading)
-                        }
-                    }
-
-                    GridRow {
-                        Text("Availability")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(BuildoseColor.inkMuted)
-                        ForEach(products) { product in
-                            StatusPill(status: product.isAvailable ? "active" : "closed")
-                        }
-                    }
-
-                    ForEach(visibleSpecKeys, id: \.self) { specName in
+                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
                         GridRow {
-                            Text(specName)
-                                .font(.caption.weight(.semibold))
+                            Text("Material")
+                                .font(.caption.weight(.bold))
                                 .foregroundStyle(BuildoseColor.inkMuted)
                                 .frame(width: 104, alignment: .leading)
                             ForEach(products) { product in
-                                let value = product.specifications.first(where: { $0.name == specName })?.displayValue ?? "—"
-                                Text(value)
-                                    .font(.caption.monospacedDigit())
+                                VStack(alignment: .leading, spacing: 6) {
+                                    CachedAsyncImage(urlString: product.thumbnailUrls.first)
+                                        .frame(width: 140, height: 100)
+                                        .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                                    Text(product.brandName.uppercased())
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(BuildoseColor.inkMuted)
+                                    Text(product.name)
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(2)
+                                        .frame(width: 140, alignment: .leading)
+                                }
+                            }
+                        }
+
+                        Divider()
+
+                        GridRow {
+                            Text("Starting Price")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(BuildoseColor.inkMuted)
+                            ForEach(products) { product in
+                                Text("\(product.startingPrice) / \(product.unit)")
+                                    .font(.subheadline.weight(.bold).monospacedDigit())
                                     .frame(width: 140, alignment: .leading)
                             }
                         }
+
+                        GridRow {
+                            Text("Availability")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(BuildoseColor.inkMuted)
+                            ForEach(products) { product in
+                                StatusPill(status: product.isAvailable ? "active" : "closed")
+                            }
+                        }
+
+                        ForEach(visibleSpecKeys, id: \.self) { specName in
+                            GridRow {
+                                Text(specName)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(BuildoseColor.inkMuted)
+                                    .frame(width: 104, alignment: .leading)
+                                ForEach(products) { product in
+                                    let value = product.specifications.first(where: { $0.name == specName })?.displayValue ?? "—"
+                                    Text(value)
+                                        .font(.caption.monospacedDigit())
+                                        .frame(width: 140, alignment: .leading)
+                                }
+                            }
+                        }
                     }
+                    .padding()
                 }
-                .padding()
-            }
             }
             .background(BuildoseColor.paper)
             .navigationTitle("Compare Specs")
@@ -660,7 +659,10 @@ struct CatalogFilterSheet: View {
                                             .frame(width: 34, height: 34)
                                             .overlay(
                                                 Circle()
-                                                    .strokeBorder(isSelected ? BuildoseColor.signalOrange : BuildoseColor.hairline, lineWidth: isSelected ? 2.5 : 1)
+                                                    .strokeBorder(
+                                                        isSelected ? BuildoseColor.signalOrange : BuildoseColor.hairline,
+                                                        lineWidth: isSelected ? 2.5 : 1
+                                                    )
                                             )
                                         if isSelected {
                                             Image(systemName: "checkmark")
@@ -684,7 +686,7 @@ struct CatalogFilterSheet: View {
 
                 Section("Category") {
                     Picker("Category", selection: $selectedCategory) {
-                        Text("All Categories").tag(Optional<CatalogCategory>.none)
+                        Text("All Categories").tag(CatalogCategory?.none)
                         ForEach(categories) { category in
                             Text(category.name).tag(Optional(category))
                         }
@@ -694,7 +696,7 @@ struct CatalogFilterSheet: View {
 
                 Section("Brand") {
                     Picker("Brand", selection: $selectedBrand) {
-                        Text("All Brands").tag(Optional<BrandSummary>.none)
+                        Text("All Brands").tag(BrandSummary?.none)
                         ForEach(brands) { brand in
                             Text(brand.name).tag(Optional(brand))
                         }

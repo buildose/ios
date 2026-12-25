@@ -37,7 +37,7 @@ struct HomeView: View {
                     locationBar
                     heroBanner
 
-                    if let errorMessage, categories.isEmpty && featuredProducts.isEmpty {
+                    if let errorMessage, categories.isEmpty, featuredProducts.isEmpty {
                         ContentUnavailableView {
                             Label("Unable to Load", systemImage: "wifi.exclamationmark")
                         } description: {
@@ -268,14 +268,21 @@ struct HomeView: View {
                             BrandDetailView(brand: brand)
                         } label: {
                             VStack(spacing: 8) {
-                                CachedAsyncImage(urlString: brand.logoUrl ?? brand.coverImageUrl, contentMode: .fit, placeholderColor: BuildoseColor.surfaceLow)
-                                    .frame(width: 96, height: 52)
-                                    .padding(8)
-                                    .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous)
-                                            .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
-                                    )
+                                CachedAsyncImage(
+                                    urlString: brand.logoUrl ?? brand.coverImageUrl,
+                                    contentMode: .fit,
+                                    placeholderColor: BuildoseColor.surfaceLow
+                                )
+                                .frame(width: 96, height: 52)
+                                .padding(8)
+                                .background(
+                                    BuildoseColor.cardSurface,
+                                    in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous)
+                                        .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
+                                )
 
                                 HStack(spacing: 3) {
                                     Text(brand.name)

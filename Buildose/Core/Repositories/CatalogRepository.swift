@@ -381,7 +381,10 @@ final class CatalogRepository: Sendable {
         let skus = raw.dictArray("skus").map { sku -> ProductSkuOption in
             let currency = sku.str("currency") ?? "INR"
             let rawPrice = sku.str("effectivePrice") ?? sku.str("salePrice") ?? sku.str("basePrice") ?? ""
-            let formattedPrice = rawPrice.isEmpty ? "Price on request" : BuildoseFormatters.currencyAmount(currency: currency, amount: rawPrice)
+            let formattedPrice = rawPrice.isEmpty ? "Price on request" : BuildoseFormatters.currencyAmount(
+                currency: currency,
+                amount: rawPrice
+            )
             let variants = sku.dictArray("variants")
             let variantLabel = variants
                 .compactMap { $0.str("displayValue") ?? $0.str("variantValue") ?? $0.str("specValue") }

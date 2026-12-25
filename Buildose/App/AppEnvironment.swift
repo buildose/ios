@@ -11,13 +11,15 @@ final class AppEnvironment {
     let procurementRepository: ProcurementRepository
     let accountRepository: AccountRepository
 
-    // Shared UI State
+    /// Shared UI State
     var selectedLocation: String {
         didSet { UserDefaults.standard.set(selectedLocation, forKey: "buildose.selectedLocation") }
     }
+
     var savedProductIds: Set<String> {
         didSet { UserDefaults.standard.set(Array(savedProductIds), forKey: "buildose.savedProductIds") }
     }
+
     var compareProducts: [ProductItem] = []
     var profile: AccountProfile?
     var cachedProjects: [ProjectSummary] = []

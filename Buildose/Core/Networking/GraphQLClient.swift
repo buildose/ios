@@ -87,7 +87,7 @@ actor GraphQLClient {
         if http.statusCode == 401 {
             throw GraphQLError.unauthorized
         }
-        guard (200...299).contains(http.statusCode) else {
+        guard (200 ... 299).contains(http.statusCode) else {
             let body = String(data: data, encoding: .utf8) ?? ""
             throw GraphQLError.httpError(http.statusCode, body)
         }
@@ -111,7 +111,7 @@ actor GraphQLClient {
 }
 
 /// Safe JSON dictionary extraction helpers (zero force-casts, resilient to nulls).
-extension Dictionary where Key == String, Value == Any {
+extension [String: Any] {
     func str(_ key: String) -> String? {
         if let value = self[key] as? String { return value }
         if let number = self[key] as? NSNumber { return number.stringValue }

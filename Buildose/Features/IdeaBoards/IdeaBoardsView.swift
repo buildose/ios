@@ -14,7 +14,7 @@ struct IdeaBoardsView: View {
     var body: some View {
         List {
             Section("Saved Shortlist (\(env.savedProductIds.count))") {
-                if savedProducts.isEmpty && !env.savedProductIds.isEmpty && isLoading {
+                if savedProducts.isEmpty, !env.savedProductIds.isEmpty, isLoading {
                     ProgressView()
                 } else if savedProducts.isEmpty {
                     Text("Bookmark materials in the Catalog to build your shortlist.")
@@ -61,7 +61,7 @@ struct IdeaBoardsView: View {
                         Label("Sign in to sync Idea Boards", systemImage: "person.badge.key")
                             .foregroundStyle(BuildoseColor.signalOrange)
                     }
-                } else if isLoading && boards.isEmpty {
+                } else if isLoading, boards.isEmpty {
                     ProgressView()
                 } else if boards.isEmpty {
                     Text("No Idea Boards yet. Tap + to create a board.")
@@ -218,7 +218,7 @@ struct IdeaBoardsView: View {
 struct IdeaBoardDetailView: View {
     @Environment(AppEnvironment.self) private var env
     let initialBoard: IdeaBoard
-    var onBoardUpdated: ((IdeaBoard) -> Void)? = nil
+    var onBoardUpdated: ((IdeaBoard) -> Void)?
 
     @State private var board: IdeaBoard
     @State private var products: [ProductItem] = []
@@ -245,7 +245,7 @@ struct IdeaBoardDetailView: View {
                         .padding(.horizontal, BuildoseSpacing.md)
                 }
 
-                if isLoading && products.isEmpty {
+                if isLoading, products.isEmpty {
                     ProgressView("Loading board…")
                         .frame(maxWidth: .infinity)
                         .padding(.top, 60)
@@ -377,7 +377,7 @@ struct SaveToBoardSheet: View {
                         }
 
                         Section("Your Boards") {
-                            if isLoading && boards.isEmpty {
+                            if isLoading, boards.isEmpty {
                                 ProgressView()
                             } else if boards.isEmpty {
                                 Text("No boards yet. Create one above.")

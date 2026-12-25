@@ -1,6 +1,6 @@
-import XCTest
-import SwiftUI
 @testable import Buildose
+import SwiftUI
+import XCTest
 
 final class BuildoseDomainTests: XCTestCase {
     func testPKCEPairGenerationProducesValidChallenge() {

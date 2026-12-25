@@ -379,7 +379,7 @@ struct ProductDetailView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(
                                     "\(axis.label): \(option.value)" +
-                                    (isSelected ? ", selected" : (isCompatible ? "" : ", switches combination"))
+                                        (isSelected ? ", selected" : (isCompatible ? "" : ", switches combination"))
                                 )
                             }
                         }
@@ -543,7 +543,10 @@ struct ProductDetailView: View {
                                 .font(.title3)
                                 .foregroundStyle(BuildoseColor.blueprintTeal)
                                 .frame(width: 38, height: 38)
-                                .background(BuildoseColor.blueprintTealSoft, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                                .background(
+                                    BuildoseColor.blueprintTealSoft,
+                                    in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous)
+                                )
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(doc.name)
                                     .font(.subheadline.weight(.semibold))
@@ -706,7 +709,7 @@ private struct VariantFlowLayout: Layout {
 
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            if currentX > 0 && currentX + size.width > maxWidth {
+            if currentX > 0, currentX + size.width > maxWidth {
                 currentX = 0
                 currentY += lineHeight + spacing
                 lineHeight = 0
@@ -725,7 +728,7 @@ private struct VariantFlowLayout: Layout {
 
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
-            if currentX > bounds.minX && currentX + size.width > bounds.maxX {
+            if currentX > bounds.minX, currentX + size.width > bounds.maxX {
                 currentX = bounds.minX
                 currentY += lineHeight + spacing
                 lineHeight = 0
@@ -778,7 +781,7 @@ struct AddToBoqSheet: View {
                 }
 
                 Section("Quantity & Note") {
-                    Stepper(value: $quantity, in: 1...10000, step: 1) {
+                    Stepper(value: $quantity, in: 1 ... 10000, step: 1) {
                         HStack {
                             Text("Quantity")
                             Spacer()

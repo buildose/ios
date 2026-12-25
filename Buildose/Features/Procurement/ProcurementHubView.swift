@@ -37,7 +37,7 @@ struct ProcurementHubView: View {
                         .padding(.vertical, 10)
                         .background(BuildoseColor.cardSurface)
 
-                        if isLoading && orders.isEmpty && rfqs.isEmpty {
+                        if isLoading, orders.isEmpty, rfqs.isEmpty {
                             ProgressView("Loading…")
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else {

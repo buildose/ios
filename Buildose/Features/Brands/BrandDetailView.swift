@@ -30,7 +30,7 @@ struct BrandDetailView: View {
                         .font(.headline)
                         .padding(.horizontal, BuildoseSpacing.md)
 
-                    if isLoading && products.isEmpty {
+                    if isLoading, products.isEmpty {
                         ProgressView()
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 32)

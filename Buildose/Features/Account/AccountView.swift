@@ -150,7 +150,7 @@ struct AccountView: View {
                 Button("Cancel", role: .cancel) {}
             }
             .task(id: env.auth.isAuthenticated) {
-                if env.auth.isAuthenticated && env.profile == nil {
+                if env.auth.isAuthenticated, env.profile == nil {
                     await env.refreshAccountContext()
                 }
             }
