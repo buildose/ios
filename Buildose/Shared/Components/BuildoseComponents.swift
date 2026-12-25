@@ -2,6 +2,9 @@ import SwiftUI
 #if canImport(SafariServices)
 import SafariServices
 #endif
+#if canImport(WebKit)
+import WebKit
+#endif
 
 struct StatusPill: View {
     let status: String
@@ -217,6 +220,85 @@ struct SafariSheetView: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
+}
+#endif
+
+struct YouTubeEmbedSheet: View {
+    let video: BrandVideoItem
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                if let videoId = video.youtubeVideoId {
+                    YouTubePlayerWebView(videoId: videoId)
+                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.black)
+                } else {
+                    ContentUnavailableView(
+                        "Video Unavailable",
+                        systemImage: "video.slash",
+                        description: Text("Could not load embedded player for this video.")
+                    )
+                    .frame(height: 220)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(video.title)
+                        .font(.headline)
+                        .foregroundStyle(BuildoseColor.ink)
+                    if !video.brandName.isEmpty {
+                        Text(video.brandName)
+                            .font(.subheadline)
+                            .foregroundStyle(BuildoseColor.inkMuted)
+                    }
+                    if let url = URL(string: video.youtubeUrl) {
+                        Link(destination: url) {
+                            Label("Open on YouTube", systemImage: "arrow.up.right.square")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(BuildoseColor.signalOrange)
+                        }
+                        .padding(.top, 6)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(BuildoseSpacing.md)
+
+                Spacer(minLength: 0)
+            }
+            .background(BuildoseColor.paper)
+            .navigationTitle("Brand Video")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+#if canImport(WebKit)
+private struct YouTubePlayerWebView: UIViewRepresentable {
+    let videoId: String
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.scrollView.isScrollEnabled = false
+        webView.isOpaque = false
+        webView.backgroundColor = .black
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        let embedURLString = "https://www.youtube-nocookie.com/embed/\(videoId)?playsinline=1&rel=0&modestbranding=1&autoplay=1"
+        guard let url = URL(string: embedURLString), webView.url != url else { return }
+        webView.load(URLRequest(url: url))
+    }
 }
 #endif
 
