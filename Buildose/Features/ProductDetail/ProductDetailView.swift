@@ -3,6 +3,7 @@ import SwiftUI
 struct ProductDetailView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     let initialProduct: ProductItem
 
     @State private var product: ProductItem
@@ -44,88 +45,50 @@ struct ProductDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
-                galleryCarousel
+                if horizontalSizeClass == .regular {
+                    HStack(alignment: .top, spacing: BuildoseSpacing.lg) {
+                        galleryCarousel(height: 440)
+                            .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.lg, style: .continuous))
+                            .frame(maxWidth: 520)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        if let brandId = product.brandId, !brandId.isEmpty {
-                            NavigationLink {
-                                BrandDetailView(
-                                    brand: BrandSummary(
-                                        id: brandId,
-                                        name: product.brandName,
-                                        slug: "",
-                                        tagline: "",
-                                        isVerified: true
-                                    )
-                                )
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text(product.brandName.uppercased())
-                                        .font(.caption.weight(.bold))
-                                        .tracking(0.8)
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption2.weight(.bold))
-                                }
-                                .foregroundStyle(BuildoseColor.signalOrange)
+                        VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
+                            productHeaderSection
+                            if product.skus.count > 1 || (selectedSku?.swatchColorHex != nil) {
+                                variantSelector
                             }
-                            .buttonStyle(.plain)
-                        } else {
-                            Text(product.brandName.uppercased())
-                                .font(.caption.weight(.bold))
-                                .tracking(0.8)
-                                .foregroundStyle(BuildoseColor.signalOrange)
+                            if !resolvedSpecs.isEmpty {
+                                specificationsSection
+                            }
+                            if !product.documents.isEmpty {
+                                documentsSection
+                            }
+                            if !product.dealers.isEmpty {
+                                dealersSection
+                            }
                         }
-                        Spacer()
-                        StatusPill(status: (selectedSku?.isAvailable ?? product.isAvailable) ? "active" : "closed")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, BuildoseSpacing.md)
+                    .padding(.top, BuildoseSpacing.md)
+                } else {
+                    galleryCarousel(height: 300)
+                    productHeaderSection
+
+                    if product.skus.count > 1 || (selectedSku?.swatchColorHex != nil) {
+                        variantSelector
                     }
 
-                    Text(product.name)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(BuildoseColor.ink)
-
-                    if let tagline = product.tagline, !tagline.isEmpty {
-                        Text(tagline)
-                            .font(.subheadline)
-                            .foregroundStyle(BuildoseColor.inkMuted)
+                    if !resolvedSpecs.isEmpty {
+                        specificationsSection
                     }
 
-                    let activePrice = selectedSku?.pricePerUnit ?? product.startingPrice
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(activePrice)
-                            .font(.title3.weight(.bold).monospacedDigit())
-                            .foregroundStyle(BuildoseColor.ink)
-                        if activePrice != "Price on request" {
-                            Text("/ \(selectedSku?.unit ?? product.unit)")
-                                .font(.subheadline)
-                                .foregroundStyle(BuildoseColor.inkMuted)
-                        }
+                    if !product.documents.isEmpty {
+                        documentsSection
                     }
-                    .padding(.top, 2)
 
-                    if !product.shortDescription.isEmpty {
-                        Text(product.shortDescription)
-                            .font(.subheadline)
-                            .foregroundStyle(BuildoseColor.inkSecondary)
-                            .padding(.top, 4)
+                    if !product.dealers.isEmpty {
+                        dealersSection
                     }
-                }
-                .padding(.horizontal, BuildoseSpacing.md)
-
-                if product.skus.count > 1 || (selectedSku?.swatchColorHex != nil) {
-                    variantSelector
-                }
-
-                if !resolvedSpecs.isEmpty {
-                    specificationsSection
-                }
-
-                if !product.documents.isEmpty {
-                    documentsSection
-                }
-
-                if !product.dealers.isEmpty {
-                    dealersSection
                 }
 
                 relatedSection
@@ -216,17 +179,85 @@ struct ProductDetailView: View {
         }
     }
 
-    private var galleryCarousel: some View {
+    private var productHeaderSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                if let brandId = product.brandId, !brandId.isEmpty {
+                    NavigationLink {
+                        BrandDetailView(
+                            brand: BrandSummary(
+                                id: brandId,
+                                name: product.brandName,
+                                slug: "",
+                                tagline: "",
+                                isVerified: true
+                            )
+                        )
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(product.brandName.uppercased())
+                                .font(.caption.weight(.bold))
+                                .tracking(0.8)
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.bold))
+                        }
+                        .foregroundStyle(BuildoseColor.signalOrange)
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Text(product.brandName.uppercased())
+                        .font(.caption.weight(.bold))
+                        .tracking(0.8)
+                        .foregroundStyle(BuildoseColor.signalOrange)
+                }
+                Spacer()
+                StatusPill(status: (selectedSku?.isAvailable ?? product.isAvailable) ? "active" : "closed")
+            }
+
+            Text(product.name)
+                .font(.title2.weight(.bold))
+                .foregroundStyle(BuildoseColor.ink)
+
+            if let tagline = product.tagline, !tagline.isEmpty {
+                Text(tagline)
+                    .font(.subheadline)
+                    .foregroundStyle(BuildoseColor.inkMuted)
+            }
+
+            let activePrice = selectedSku?.pricePerUnit ?? product.startingPrice
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(activePrice)
+                    .font(.title3.weight(.bold).monospacedDigit())
+                    .foregroundStyle(BuildoseColor.ink)
+                if activePrice != "Price on request" {
+                    Text("/ \(selectedSku?.unit ?? product.unit)")
+                        .font(.subheadline)
+                        .foregroundStyle(BuildoseColor.inkMuted)
+                }
+            }
+            .padding(.top, 2)
+
+            if !product.shortDescription.isEmpty {
+                Text(product.shortDescription)
+                    .font(.subheadline)
+                    .foregroundStyle(BuildoseColor.inkSecondary)
+                    .padding(.top, 4)
+            }
+        }
+        .padding(.horizontal, BuildoseSpacing.md)
+    }
+
+    private func galleryCarousel(height: CGFloat = 300) -> some View {
         ZStack(alignment: .bottomTrailing) {
             TabView(selection: $currentGalleryIndex) {
                 if galleryUrls.isEmpty {
                     CachedAsyncImage(urlString: nil)
-                        .frame(height: 300)
+                        .frame(height: height)
                         .tag(0)
                 } else {
                     ForEach(Array(galleryUrls.enumerated()), id: \.offset) { idx, url in
                         CachedAsyncImage(urlString: url, contentMode: .fill)
-                            .frame(height: 300)
+                            .frame(height: height)
                             .frame(maxWidth: .infinity)
                             .contentShape(Rectangle())
                             .onTapGesture {
@@ -238,7 +269,7 @@ struct ProductDetailView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .automatic))
-            .frame(height: 300)
+            .frame(height: height)
             .background(BuildoseColor.stone)
 
             if !galleryUrls.isEmpty {

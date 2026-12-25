@@ -512,6 +512,7 @@ struct MaterialCompareSheet: View {
     let products: [ProductItem]
     let onClear: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showDifferencesOnly = false
 
     private var allSpecKeys: [String] {
         var ordered: [String] = []
@@ -524,9 +525,30 @@ struct MaterialCompareSheet: View {
         return ordered
     }
 
+    private var visibleSpecKeys: [String] {
+        guard showDifferencesOnly, products.count > 1 else { return allSpecKeys }
+        return allSpecKeys.filter { specName in
+            let values = Set(products.map { product in
+                product.specifications.first(where: { $0.name == specName })?.displayValue ?? "—"
+            })
+            return values.count > 1
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            ScrollView([.vertical, .horizontal]) {
+            VStack(spacing: 0) {
+                if products.count > 1 {
+                    Toggle("Show differences only", isOn: $showDifferencesOnly)
+                        .font(.subheadline.weight(.medium))
+                        .tint(BuildoseColor.signalOrange)
+                        .padding(.horizontal)
+                        .padding(.vertical, 10)
+                        .background(BuildoseColor.cardSurface)
+                    Divider().overlay(BuildoseColor.hairline)
+                }
+
+                ScrollView([.vertical, .horizontal]) {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 14) {
                     GridRow {
                         Text("Material")
@@ -571,7 +593,7 @@ struct MaterialCompareSheet: View {
                         }
                     }
 
-                    ForEach(allSpecKeys, id: \.self) { specName in
+                    ForEach(visibleSpecKeys, id: \.self) { specName in
                         GridRow {
                             Text(specName)
                                 .font(.caption.weight(.semibold))
@@ -587,6 +609,7 @@ struct MaterialCompareSheet: View {
                     }
                 }
                 .padding()
+            }
             }
             .background(BuildoseColor.paper)
             .navigationTitle("Compare Specs")
