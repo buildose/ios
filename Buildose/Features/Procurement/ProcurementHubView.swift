@@ -169,8 +169,6 @@ struct OrderDetailView: View {
     let initialOrder: OrderSummary
 
     @State private var order: OrderSummary
-    @State private var isUpdating = false
-    @State private var showCancelDialog = false
     @State private var messageToast: String?
 
     init(orderId: String, initialOrder: OrderSummary) {
@@ -251,24 +249,12 @@ struct OrderDetailView: View {
 
             if canApproveOrCancel {
                 Section {
-                    Button {
-                        Task { await approve() }
-                    } label: {
-                        Label("Approve Order", systemImage: "checkmark.circle.fill")
-                            .frame(maxWidth: .infinity)
-                            .fontWeight(.semibold)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(BuildoseColor.signalOrange)
-                    .disabled(isUpdating)
-
-                    Button(role: .destructive) {
-                        showCancelDialog = true
-                    } label: {
-                        Label("Cancel Order", systemImage: "xmark.circle")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .disabled(isUpdating)
+                    Label(
+                        "Order approval and cancellation are managed on buildose.com in v1.",
+                        systemImage: "info.circle"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(BuildoseColor.inkMuted)
                 }
             }
         }
@@ -277,12 +263,6 @@ struct OrderDetailView: View {
         .background(BuildoseColor.paper)
         .navigationTitle(order.orderNumber)
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Cancel this order?", isPresented: $showCancelDialog, titleVisibility: .visible) {
-            Button("Cancel Order", role: .destructive) {
-                Task { await cancel() }
-            }
-            Button("Keep Order", role: .cancel) {}
-        }
         .task {
             if let detailed = try? await env.procurementRepository.fetchOrderDetail(id: orderId) {
                 order = detailed
@@ -298,36 +278,6 @@ struct OrderDetailView: View {
                     .background(BuildoseColor.obsidian, in: Capsule())
                     .padding(.top, 10)
             }
-        }
-    }
-
-    private func approve() async {
-        isUpdating = true
-        defer { isUpdating = false }
-        do {
-            try await env.procurementRepository.approveOrder(id: orderId)
-            BuildoseHaptics.notification(.success)
-            messageToast = "Order approved"
-            if let detailed = try? await env.procurementRepository.fetchOrderDetail(id: orderId) {
-                order = detailed
-            }
-        } catch {
-            messageToast = error.localizedDescription
-        }
-    }
-
-    private func cancel() async {
-        isUpdating = true
-        defer { isUpdating = false }
-        do {
-            try await env.procurementRepository.cancelOrder(id: orderId)
-            BuildoseHaptics.notification(.warning)
-            messageToast = "Order cancelled"
-            if let detailed = try? await env.procurementRepository.fetchOrderDetail(id: orderId) {
-                order = detailed
-            }
-        } catch {
-            messageToast = error.localizedDescription
         }
     }
 }
