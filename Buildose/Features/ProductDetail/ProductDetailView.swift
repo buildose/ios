@@ -43,57 +43,61 @@ struct ProductDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
-                if horizontalSizeClass == .regular {
-                    HStack(alignment: .top, spacing: BuildoseSpacing.lg) {
-                        galleryCarousel(height: 440)
-                            .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.lg, style: .continuous))
-                            .frame(maxWidth: 520)
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
+                    if horizontalSizeClass == .regular {
+                        HStack(alignment: .top, spacing: BuildoseSpacing.lg) {
+                            galleryCarousel(height: 360)
+                                .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.lg, style: .continuous))
+                                .frame(maxWidth: 480)
 
-                        VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
-                            productHeaderSection
-                            if product.skus.count > 1 || (selectedSku?.swatchColorHex != nil) {
-                                variantSelector
+                            VStack(alignment: .leading, spacing: BuildoseSpacing.lg) {
+                                productHeaderSection
+                                if product.skus.count > 1 || (selectedSku?.swatchColorHex != nil) {
+                                    variantSelector
+                                }
+                                if !resolvedSpecs.isEmpty {
+                                    specificationsSection
+                                }
+                                if !product.documents.isEmpty {
+                                    documentsSection
+                                }
+                                if !product.dealers.isEmpty {
+                                    dealersSection
+                                }
                             }
-                            if !resolvedSpecs.isEmpty {
-                                specificationsSection
-                            }
-                            if !product.documents.isEmpty {
-                                documentsSection
-                            }
-                            if !product.dealers.isEmpty {
-                                dealersSection
-                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.horizontal, BuildoseSpacing.md)
-                    .padding(.top, BuildoseSpacing.md)
-                } else {
-                    galleryCarousel(height: 300)
-                    productHeaderSection
+                        .padding(.horizontal, BuildoseSpacing.md)
+                        .padding(.top, BuildoseSpacing.md)
+                    } else {
+                        galleryCarousel(height: 300)
+                        productHeaderSection
 
-                    if product.skus.count > 1 || (selectedSku?.swatchColorHex != nil) {
-                        variantSelector
+                        if product.skus.count > 1 || (selectedSku?.swatchColorHex != nil) {
+                            variantSelector
+                        }
+
+                        if !resolvedSpecs.isEmpty {
+                            specificationsSection
+                        }
+
+                        if !product.documents.isEmpty {
+                            documentsSection
+                        }
+
+                        if !product.dealers.isEmpty {
+                            dealersSection
+                        }
                     }
 
-                    if !resolvedSpecs.isEmpty {
-                        specificationsSection
-                    }
-
-                    if !product.documents.isEmpty {
-                        documentsSection
-                    }
-
-                    if !product.dealers.isEmpty {
-                        dealersSection
-                    }
+                    relatedSection
                 }
-
-                relatedSection
+                .padding(.bottom, BuildoseSpacing.xl)
             }
-            .padding(.bottom, 100)
+
+            bottomActionBar
         }
         .background(BuildoseColor.paper)
         .navigationBarTitleDisplayMode(.inline)
@@ -122,9 +126,6 @@ struct ProductDetailView: View {
                     .accessibilityLabel("Share \(product.name)")
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            bottomActionBar
         }
         .sheet(isPresented: $showAddToBoqSheet) {
             if let sku = selectedSku {
@@ -177,6 +178,10 @@ struct ProductDetailView: View {
                     }
             }
         }
+    }
+
+    private var sectionHorizontalPadding: CGFloat {
+        horizontalSizeClass == .regular ? 0 : BuildoseSpacing.md
     }
 
     private var productHeaderSection: some View {
@@ -244,7 +249,7 @@ struct ProductDetailView: View {
                     .padding(.top, 4)
             }
         }
-        .padding(.horizontal, BuildoseSpacing.md)
+        .padding(.horizontal, sectionHorizontalPadding)
     }
 
     private func galleryCarousel(height: CGFloat = 300) -> some View {
@@ -412,7 +417,7 @@ struct ProductDetailView: View {
                 }
             }
         }
-        .padding(.horizontal, BuildoseSpacing.md)
+        .padding(.horizontal, sectionHorizontalPadding)
     }
 
     private func variantOptionChip(
@@ -465,12 +470,15 @@ struct ProductDetailView: View {
     }
 
     private var specificationsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let showHighlights = resolvedSpecs.count >= 2
+        let tableSpecs = showHighlights ? Array(resolvedSpecs.dropFirst(4)) : resolvedSpecs
+
+        return VStack(alignment: .leading, spacing: 10) {
             Text("Technical Specifications")
                 .font(.headline)
-                .padding(.horizontal, BuildoseSpacing.md)
+                .padding(.horizontal, sectionHorizontalPadding)
 
-            if resolvedSpecs.count >= 2 {
+            if showHighlights {
                 LazyVGrid(
                     columns: [
                         GridItem(.flexible(), spacing: 10),
@@ -494,34 +502,36 @@ struct ProductDetailView: View {
                         .background(BuildoseColor.surfaceLow, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
                     }
                 }
-                .padding(.horizontal, BuildoseSpacing.md)
+                .padding(.horizontal, sectionHorizontalPadding)
             }
 
-            VStack(spacing: 0) {
-                ForEach(Array(resolvedSpecs.enumerated()), id: \.element.id) { idx, spec in
-                    HStack {
-                        Text(spec.name)
-                            .font(.subheadline)
-                            .foregroundStyle(BuildoseColor.inkMuted)
-                        Spacer()
-                        Text(spec.displayValue)
-                            .font(.subheadline.weight(.medium).monospacedDigit())
-                            .foregroundStyle(BuildoseColor.ink)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 11)
-                    if idx < resolvedSpecs.count - 1 {
-                        Divider().overlay(BuildoseColor.hairline)
+            if !tableSpecs.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(tableSpecs.enumerated()), id: \.element.id) { idx, spec in
+                        HStack {
+                            Text(spec.name)
+                                .font(.subheadline)
+                                .foregroundStyle(BuildoseColor.inkMuted)
+                            Spacer()
+                            Text(spec.displayValue)
+                                .font(.subheadline.weight(.medium).monospacedDigit())
+                                .foregroundStyle(BuildoseColor.ink)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        if idx < tableSpecs.count - 1 {
+                            Divider().overlay(BuildoseColor.hairline)
+                        }
                     }
                 }
+                .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous)
+                        .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
+                )
+                .padding(.horizontal, sectionHorizontalPadding)
             }
-            .background(BuildoseColor.cardSurface, in: RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous)
-                    .strokeBorder(BuildoseColor.hairline, lineWidth: 0.75)
-            )
-            .padding(.horizontal, BuildoseSpacing.md)
         }
     }
 
@@ -529,7 +539,7 @@ struct ProductDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Specification Sheets")
                 .font(.headline)
-                .padding(.horizontal, BuildoseSpacing.md)
+                .padding(.horizontal, sectionHorizontalPadding)
 
             VStack(spacing: 8) {
                 ForEach(product.documents) { doc in
@@ -571,7 +581,7 @@ struct ProductDetailView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, BuildoseSpacing.md)
+            .padding(.horizontal, sectionHorizontalPadding)
         }
     }
 
@@ -579,7 +589,7 @@ struct ProductDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Authorized Dealers")
                 .font(.headline)
-                .padding(.horizontal, BuildoseSpacing.md)
+                .padding(.horizontal, sectionHorizontalPadding)
 
             VStack(spacing: 8) {
                 ForEach(product.dealers.prefix(5)) { dealer in
@@ -604,7 +614,7 @@ struct ProductDetailView: View {
                     )
                 }
             }
-            .padding(.horizontal, BuildoseSpacing.md)
+            .padding(.horizontal, sectionHorizontalPadding)
         }
     }
 

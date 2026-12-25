@@ -95,11 +95,6 @@ struct RootTabView: View {
             }
             .navigationTitle("Buildose")
             .listStyle(.sidebar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    BuildoseWordmark(height: 18)
-                }
-            }
         } detail: {
             switch sidebarSelection ?? .home {
             case .home:
