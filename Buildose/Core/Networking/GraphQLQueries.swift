@@ -75,6 +75,8 @@ enum GraphQLQueries {
       $brandId: ID
       $search: String
       $featured: Boolean
+      $colorFamily: String
+      $swatchColors: [String!]
       $sortBy: ProductSortEnum = RELEVANCE
       $specFilters: [SpecFilterInput!]
       $first: Int = 30
@@ -85,6 +87,8 @@ enum GraphQLQueries {
         brandId: $brandId
         search: $search
         featured: $featured
+        colorFamily: $colorFamily
+        swatchColors: $swatchColors
         includeSubcategories: true
         sortBy: $sortBy
         specFilters: $specFilters
@@ -241,6 +245,15 @@ enum GraphQLQueries {
     }
     """
 
+    static let getIdeaBoard = """
+    query GetIdeaBoard($id: ID!) {
+      ideaBoard(id: $id) {
+        id name description projectId itemCount coverImageUrl
+        products { id }
+      }
+    }
+    """
+
     static let createIdeaBoard = """
     mutation CreateIdeaBoard($input: CreateIdeaBoardInput!) {
       createIdeaBoard(input: $input) {
@@ -301,6 +314,28 @@ enum GraphQLQueries {
         projectSku { id status quantity }
         errors
         success
+      }
+    }
+    """
+
+    static let removeProjectSku = """
+    mutation RemoveProjectSku($input: RemoveProjectSkuInput!) {
+      removeProjectSku(input: $input) {
+        success
+        errors
+      }
+    }
+    """
+
+    static let createProjectSpace = """
+    mutation CreateProjectSpace($input: CreateProjectSpaceInput!) {
+      createProjectSpace(input: $input) {
+        projectSpace {
+          id name slug description floor area unit coverImageUrl
+          documents { id name contentType byteSize url thumbnailUrl }
+        }
+        success
+        errors
       }
     }
     """

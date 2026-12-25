@@ -49,6 +49,7 @@ final class ProjectsRepository: Sendable {
             let sku = item.dict("productSku")
             let product = sku?.dict("product")
             let brand = product?.dict("brand")
+            let space = item.dict("projectSpace")
             let imageUrl = product?.dictArray("images").first?.str("thumbnailUrl")
             let unitPrice = sku?.double("basePrice") ?? item.double("estimatedUnitCost")
             return ProjectBoqSku(
@@ -62,7 +63,9 @@ final class ProjectsRepository: Sendable {
                 productSkuId: sku?.str("id") ?? "",
                 unitPrice: unitPrice,
                 imageUrl: imageUrl,
-                notes: item.str("note")
+                notes: item.str("note"),
+                spaceId: space?.str("id"),
+                spaceName: space?.str("name")
             )
         }
 
@@ -117,6 +120,51 @@ final class ProjectsRepository: Sendable {
             let errors = data.dict("updateProjectSku")?.strArray("errors") ?? []
             throw GraphQLError.graphqlErrors(errors.isEmpty ? ["Failed to update quantity."] : errors)
         }
+    }
+
+    func removeProjectSku(id: String) async throws {
+        let data = try await client.execute(
+            query: GraphQLQueries.removeProjectSku,
+            variables: ["input": ["id": id]]
+        )
+        guard let payload = data.dict("removeProjectSku"), payload.bool("success", default: false) else {
+            let errors = data.dict("removeProjectSku")?.strArray("errors") ?? []
+            throw GraphQLError.graphqlErrors(errors.isEmpty ? ["Failed to remove BOQ item."] : errors)
+        }
+    }
+
+    func createProjectSpace(
+        projectId: String,
+        name: String,
+        floor: String? = nil,
+        area: String? = nil,
+        unit: String? = "sq.ft",
+        description: String? = nil
+    ) async throws -> ProjectSpaceItem {
+        var input: [String: Any] = ["projectId": projectId, "name": name]
+        if let floor, !floor.isEmpty { input["floor"] = floor }
+        if let area, !area.isEmpty { input["area"] = area }
+        if let unit, !unit.isEmpty { input["unit"] = unit }
+        if let description, !description.isEmpty { input["description"] = description }
+        let data = try await client.execute(
+            query: GraphQLQueries.createProjectSpace,
+            variables: ["input": input]
+        )
+        guard let payload = data.dict("createProjectSpace"),
+              payload.bool("success", default: false),
+              let s = payload.dict("projectSpace") else {
+            let errors = data.dict("createProjectSpace")?.strArray("errors") ?? []
+            throw GraphQLError.graphqlErrors(errors.isEmpty ? ["Failed to create space."] : errors)
+        }
+        let unitStr = s.str("unit") ?? "sq.ft"
+        let areaValue = s.str("area") ?? "—"
+        return ProjectSpaceItem(
+            id: s.str("id") ?? UUID().uuidString,
+            name: s.str("name") ?? name,
+            floor: s.str("floor") ?? "—",
+            area: "\(areaValue) \(unitStr)",
+            documents: []
+        )
     }
 
     private static func parseProjectSummary(_ raw: [String: Any]) -> ProjectSummary {

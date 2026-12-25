@@ -153,6 +153,9 @@ struct ProjectDetailView: View {
     @State private var activeSection: SectionTab = .boq
     @State private var isLoading = false
     @State private var showCreateRfqSheet = false
+    @State private var showCreateSpaceSheet = false
+    @State private var editingQuantityItem: ProjectBoqSku?
+    @State private var editingQuantityText = ""
     @State private var activeDocumentURL: URL?
     @State private var errorMessage: String?
 
@@ -195,16 +198,50 @@ struct ProjectDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showCreateRfqSheet = true
+                Menu {
+                    Button {
+                        showCreateRfqSheet = true
+                    } label: {
+                        Label("New RFQ", systemImage: "plus.bubble")
+                    }
+                    Button {
+                        showCreateSpaceSheet = true
+                    } label: {
+                        Label("New Space", systemImage: "square.stack.3d.up")
+                    }
                 } label: {
-                    Label("New RFQ", systemImage: "plus.bubble")
+                    Label("Add", systemImage: "plus")
                 }
             }
         }
         .sheet(isPresented: $showCreateRfqSheet) {
             CreateRfqSheet(projectId: projectId, projectName: detail?.summary.name ?? initialTitle) {
                 Task { await load() }
+            }
+        }
+        .sheet(isPresented: $showCreateSpaceSheet) {
+            CreateSpaceSheet(projectId: projectId, projectName: detail?.summary.name ?? initialTitle) {
+                Task { await load() }
+            }
+        }
+        .alert("Edit Quantity", isPresented: Binding(
+            get: { editingQuantityItem != nil },
+            set: { if !$0 { editingQuantityItem = nil } }
+        )) {
+            TextField("Quantity", text: $editingQuantityText)
+                .keyboardType(.decimalPad)
+            Button("Save") {
+                if let item = editingQuantityItem,
+                   let parsed = Double(editingQuantityText.trimmingCharacters(in: .whitespacesAndNewlines)),
+                   parsed > 0 {
+                    Task { await updateQuantity(item: item, newValue: parsed) }
+                }
+                editingQuantityItem = nil
+            }
+            Button("Cancel", role: .cancel) { editingQuantityItem = nil }
+        } message: {
+            if let item = editingQuantityItem {
+                Text("Enter exact quantity for \(item.productName) (\(item.unit)).")
             }
         }
         .sheet(isPresented: Binding(
@@ -237,48 +274,114 @@ struct ProjectDetailView: View {
                 .font(.subheadline)
                 .foregroundStyle(BuildoseColor.inkMuted)
         } else {
-            ForEach(detail.skus) { item in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 12) {
-                        CachedAsyncImage(urlString: item.imageUrl)
-                            .frame(width: 52, height: 52)
-                            .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.productName)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(2)
-                            Text("\(item.brandName) · \(item.skuCode)")
-                                .font(.caption)
-                                .foregroundStyle(BuildoseColor.inkMuted)
-                        }
-                        Spacer()
-                        StatusPill(status: item.status)
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("LINE ITEMS")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(BuildoseColor.inkMuted)
+                        Text("\(detail.skus.count) SKU\(detail.skus.count == 1 ? "" : "s")")
+                            .font(.subheadline.weight(.bold).monospacedDigit())
                     }
-
-                    HStack {
-                        let currentQty = Double(item.quantity) ?? 1
-                        Stepper(
-                            onIncrement: {
-                                Task { await updateQuantity(item: item, newValue: currentQty + 1) }
-                            },
-                            onDecrement: {
-                                guard currentQty > 1 else { return }
-                                Task { await updateQuantity(item: item, newValue: max(1, currentQty - 1)) }
-                            },
-                            label: {
-                                Text("\(item.quantity) \(item.unit)")
-                                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                            }
-                        )
+                    Spacer()
+                    if let total = detail.summary.estimatedTotal {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("EST. TOTAL")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(BuildoseColor.inkMuted)
+                            Text(total)
+                                .font(.subheadline.weight(.bold).monospacedDigit())
+                                .foregroundStyle(BuildoseColor.ink)
+                        }
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
+            }
+
+            Section("Materials") {
+                ForEach(detail.skus) { item in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 12) {
+                            CachedAsyncImage(urlString: item.imageUrl)
+                                .frame(width: 52, height: 52)
+                                .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.productName)
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(2)
+                                Text("\(item.brandName) · \(item.skuCode)")
+                                    .font(.caption)
+                                    .foregroundStyle(BuildoseColor.inkMuted)
+                                if let spaceName = item.spaceName, !spaceName.isEmpty {
+                                    Label(spaceName, systemImage: "square.stack.3d.up")
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(BuildoseColor.blueprintTeal)
+                                }
+                            }
+                            Spacer()
+                            StatusPill(status: item.status)
+                        }
+
+                        HStack(spacing: 10) {
+                            let currentQty = Double(item.quantity) ?? 1
+                            Button {
+                                editingQuantityText = item.quantity
+                                editingQuantityItem = item
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text("\(item.quantity) \(item.unit)")
+                                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    Image(systemName: "pencil")
+                                        .font(.caption2)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(BuildoseColor.surfaceLow, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                                .foregroundStyle(BuildoseColor.ink)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Edit quantity for \(item.productName)")
+
+                            Spacer()
+
+                            Stepper(
+                                "",
+                                onIncrement: {
+                                    Task { await updateQuantity(item: item, newValue: currentQty + 1) }
+                                },
+                                onDecrement: {
+                                    guard currentQty > 1 else { return }
+                                    Task { await updateQuantity(item: item, newValue: max(1, currentQty - 1)) }
+                                }
+                            )
+                            .labelsHidden()
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            Task { await removeItem(item) }
+                        } label: {
+                            Label("Remove", systemImage: "trash")
+                        }
+                    }
+                }
             }
         }
     }
 
     @ViewBuilder
     private func spacesSection(_ detail: ProjectDetailData) -> some View {
+        Section {
+            Button {
+                showCreateSpaceSheet = true
+            } label: {
+                Label("Add Space", systemImage: "plus.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(BuildoseColor.signalOrange)
+            }
+        }
+
         if detail.spaces.isEmpty {
             Text("No spaces configured for this project.")
                 .font(.subheadline)
@@ -384,6 +487,103 @@ struct ProjectDetailView: View {
         } catch {
             errorMessage = error.localizedDescription
             BuildoseHaptics.notification(.error)
+        }
+    }
+
+    private func removeItem(_ item: ProjectBoqSku) async {
+        do {
+            try await env.projectsRepository.removeProjectSku(id: item.id)
+            BuildoseHaptics.impact(.light)
+            await load()
+        } catch {
+            errorMessage = error.localizedDescription
+            BuildoseHaptics.notification(.error)
+        }
+    }
+}
+
+struct CreateSpaceSheet: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+
+    let projectId: String
+    let projectName: String
+    let onCreated: () -> Void
+
+    @State private var name = ""
+    @State private var floor = ""
+    @State private var area = ""
+    @State private var unit = "sq.ft"
+    @State private var notes = ""
+    @State private var isSubmitting = false
+    @State private var errorMessage: String?
+
+    private let units = ["sq.ft", "sq.m"]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Project") {
+                    Text(projectName).font(.subheadline.weight(.semibold))
+                }
+                Section("Space Details") {
+                    TextField("Space name (e.g. Master Bath, Lobby)", text: $name)
+                    TextField("Floor (e.g. Ground, 2nd)", text: $floor)
+                    HStack {
+                        TextField("Area", text: $area)
+                            .keyboardType(.decimalPad)
+                        Picker("Unit", selection: $unit) {
+                            ForEach(units, id: \.self) { u in
+                                Text(u).tag(u)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 120)
+                    }
+                    TextField("Notes (optional)", text: $notes, axis: .vertical)
+                        .lineLimit(2...4)
+                }
+                if let errorMessage {
+                    Section {
+                        Text(errorMessage).font(.caption).foregroundStyle(BuildoseColor.danger)
+                    }
+                }
+            }
+            .navigationTitle("New Space")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        Task { await submit() }
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSubmitting)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func submit() async {
+        isSubmitting = true
+        errorMessage = nil
+        defer { isSubmitting = false }
+        do {
+            _ = try await env.projectsRepository.createProjectSpace(
+                projectId: projectId,
+                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
+                floor: floor.trimmingCharacters(in: .whitespacesAndNewlines),
+                area: area.trimmingCharacters(in: .whitespacesAndNewlines),
+                unit: unit,
+                description: notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            BuildoseHaptics.notification(.success)
+            onCreated()
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 }

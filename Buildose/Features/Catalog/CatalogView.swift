@@ -8,6 +8,7 @@ struct CatalogView: View {
     @State private var searchText = ""
     @State private var selectedCategory: CatalogCategory?
     @State private var selectedBrand: BrandSummary?
+    @State private var selectedColorFamily: String?
     @State private var sortOption: ProductSortOption = .relevance
     @State private var categories: [CatalogCategory] = []
     @State private var brands: [BrandSummary] = []
@@ -20,7 +21,17 @@ struct CatalogView: View {
     @State private var isLoadingMore = false
     @State private var errorMessage: String?
     @State private var showCompareSheet = false
+    @State private var showFilterSheet = false
     @FocusState private var isMacSearchFocused: Bool
+
+    private var activeFilterCount: Int {
+        var count = 0
+        if selectedCategory != nil { count += 1 }
+        if selectedBrand != nil { count += 1 }
+        if selectedColorFamily != nil { count += 1 }
+        count += selectedSpecFilters.values.reduce(0) { $0 + $1.count }
+        return count
+    }
 
     private var isRunningOnMac: Bool {
         ProcessInfo.processInfo.isiOSAppOnMac
@@ -138,6 +149,27 @@ struct CatalogView: View {
                     showCompareSheet = false
                 }
             }
+            .sheet(isPresented: $showFilterSheet) {
+                CatalogFilterSheet(
+                    categories: categories,
+                    brands: brands,
+                    facets: facets,
+                    selectedCategory: $selectedCategory,
+                    selectedBrand: $selectedBrand,
+                    selectedColorFamily: $selectedColorFamily,
+                    selectedSpecFilters: $selectedSpecFilters,
+                    onApply: {
+                        Task { await reloadProducts() }
+                    },
+                    onReset: {
+                        selectedCategory = nil
+                        selectedBrand = nil
+                        selectedColorFamily = nil
+                        selectedSpecFilters.removeAll()
+                        Task { await reloadProducts() }
+                    }
+                )
+            }
             .task {
                 if categories.isEmpty {
                     if let filters = try? await env.catalogRepository.fetchFilters() {
@@ -198,14 +230,15 @@ struct CatalogView: View {
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                if selectedCategory != nil || selectedBrand != nil || !selectedSpecFilters.isEmpty {
+                if activeFilterCount > 0 {
                     Button {
                         selectedCategory = nil
                         selectedBrand = nil
+                        selectedColorFamily = nil
                         selectedSpecFilters.removeAll()
                         Task { await reloadProducts() }
                     } label: {
-                        Label("Clear", systemImage: "xmark")
+                        Label("Clear (\(activeFilterCount))", systemImage: "xmark")
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
@@ -213,6 +246,43 @@ struct CatalogView: View {
                             .foregroundStyle(BuildoseColor.onDangerContainer)
                     }
                     .buttonStyle(.plain)
+                }
+
+                Button {
+                    showFilterSheet = true
+                } label: {
+                    filterChip(
+                        title: activeFilterCount > 0 ? "Filters (\(activeFilterCount))" : "Filters",
+                        isActive: activeFilterCount > 0,
+                        icon: "slider.horizontal.3"
+                    )
+                }
+                .buttonStyle(.plain)
+
+                Menu {
+                    Button("All Colors") {
+                        selectedColorFamily = nil
+                        Task { await reloadProducts() }
+                    }
+                    ForEach(ArchitecturalColorOption.palette) { option in
+                        Button {
+                            selectedColorFamily = (selectedColorFamily == option.id) ? nil : option.id
+                            Task { await reloadProducts() }
+                        } label: {
+                            if selectedColorFamily == option.id {
+                                Label(option.label, systemImage: "checkmark")
+                            } else {
+                                Text(option.label)
+                            }
+                        }
+                    }
+                } label: {
+                    let colorLabel = ArchitecturalColorOption.palette.first(where: { $0.id == selectedColorFamily })?.label ?? "Color"
+                    filterChip(
+                        title: colorLabel,
+                        isActive: selectedColorFamily != nil,
+                        icon: "paintpalette"
+                    )
                 }
 
                 Menu {
@@ -381,6 +451,7 @@ struct CatalogView: View {
                 categoryId: selectedCategory?.id,
                 brandId: selectedBrand?.id,
                 search: searchText,
+                colorFamily: selectedColorFamily,
                 sortBy: sortOption,
                 specFilters: selectedSpecFilters,
                 first: 30
@@ -408,6 +479,7 @@ struct CatalogView: View {
             categoryId: selectedCategory?.id,
             brandId: selectedBrand?.id,
             search: searchText,
+            colorFamily: selectedColorFamily,
             sortBy: sortOption,
             specFilters: selectedSpecFilters,
             first: 30,
@@ -525,6 +597,139 @@ struct MaterialCompareSheet: View {
                 }
                 ToolbarItem(placement: .destructiveAction) {
                     Button("Clear", role: .destructive, action: onClear)
+                }
+            }
+        }
+    }
+}
+
+struct CatalogFilterSheet: View {
+    let categories: [CatalogCategory]
+    let brands: [BrandSummary]
+    let facets: [CatalogFacet]
+    @Binding var selectedCategory: CatalogCategory?
+    @Binding var selectedBrand: BrandSummary?
+    @Binding var selectedColorFamily: String?
+    @Binding var selectedSpecFilters: [String: [String]]
+    let onApply: () -> Void
+    let onReset: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private let colorColumns = [
+        GridItem(.adaptive(minimum: 72, maximum: 110), spacing: 10),
+    ]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Color Palette") {
+                    LazyVGrid(columns: colorColumns, spacing: 10) {
+                        ForEach(ArchitecturalColorOption.palette) { option in
+                            let isSelected = selectedColorFamily == option.id
+                            Button {
+                                selectedColorFamily = isSelected ? nil : option.id
+                                BuildoseHaptics.selection()
+                            } label: {
+                                VStack(spacing: 6) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(Color(hexString: option.hex) ?? BuildoseColor.stone)
+                                            .frame(width: 34, height: 34)
+                                            .overlay(
+                                                Circle()
+                                                    .strokeBorder(isSelected ? BuildoseColor.signalOrange : BuildoseColor.hairline, lineWidth: isSelected ? 2.5 : 1)
+                                            )
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.caption.weight(.bold))
+                                                .foregroundStyle(option.id == "white" || option.id == "beige" ? BuildoseColor.ink : .white)
+                                        }
+                                    }
+                                    Text(option.label)
+                                        .font(.caption2.weight(isSelected ? .bold : .medium))
+                                        .foregroundStyle(isSelected ? BuildoseColor.signalOrange : BuildoseColor.ink)
+                                        .lineLimit(1)
+                                }
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 4)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section("Category") {
+                    Picker("Category", selection: $selectedCategory) {
+                        Text("All Categories").tag(Optional<CatalogCategory>.none)
+                        ForEach(categories) { category in
+                            Text(category.name).tag(Optional(category))
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+
+                Section("Brand") {
+                    Picker("Brand", selection: $selectedBrand) {
+                        Text("All Brands").tag(Optional<BrandSummary>.none)
+                        ForEach(brands) { brand in
+                            Text(brand.name).tag(Optional(brand))
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
+                }
+
+                if !facets.isEmpty {
+                    ForEach(facets) { facet in
+                        Section(facet.label) {
+                            let active = selectedSpecFilters[facet.key] ?? []
+                            ForEach(facet.values, id: \.self) { value in
+                                let isSelected = active.contains(value)
+                                Button {
+                                    var updated = selectedSpecFilters[facet.key] ?? []
+                                    if let idx = updated.firstIndex(of: value) {
+                                        updated.remove(at: idx)
+                                    } else {
+                                        updated.append(value)
+                                    }
+                                    if updated.isEmpty {
+                                        selectedSpecFilters.removeValue(forKey: facet.key)
+                                    } else {
+                                        selectedSpecFilters[facet.key] = updated
+                                    }
+                                    BuildoseHaptics.selection()
+                                } label: {
+                                    HStack {
+                                        Text(value)
+                                            .foregroundStyle(BuildoseColor.ink)
+                                        Spacer()
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(BuildoseColor.signalOrange)
+                                                .fontWeight(.semibold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Filters")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Reset", role: .destructive) {
+                        onReset()
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Apply") {
+                        onApply()
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
                 }
             }
         }

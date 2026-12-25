@@ -13,6 +13,7 @@ struct ProductDetailView: View {
     @State private var relatedProducts: [ProductItem] = []
     @State private var activeDocumentURL: URL?
     @State private var showAddToBoqSheet = false
+    @State private var showSaveToBoardSheet = false
     @State private var boqSuccessToast: String?
 
     private let relatedColumns = [
@@ -47,10 +48,34 @@ struct ProductDetailView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text(product.brandName.uppercased())
-                            .font(.caption.weight(.bold))
-                            .tracking(0.8)
-                            .foregroundStyle(BuildoseColor.signalOrange)
+                        if let brandId = product.brandId, !brandId.isEmpty {
+                            NavigationLink {
+                                BrandDetailView(
+                                    brand: BrandSummary(
+                                        id: brandId,
+                                        name: product.brandName,
+                                        slug: "",
+                                        tagline: "",
+                                        isVerified: true
+                                    )
+                                )
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(product.brandName.uppercased())
+                                        .font(.caption.weight(.bold))
+                                        .tracking(0.8)
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2.weight(.bold))
+                                }
+                                .foregroundStyle(BuildoseColor.signalOrange)
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            Text(product.brandName.uppercased())
+                                .font(.caption.weight(.bold))
+                                .tracking(0.8)
+                                .foregroundStyle(BuildoseColor.signalOrange)
+                        }
                         Spacer()
                         StatusPill(status: (selectedSku?.isAvailable ?? product.isAvailable) ? "active" : "closed")
                     }
@@ -112,6 +137,14 @@ struct ProductDetailView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
+                    showSaveToBoardSheet = true
+                } label: {
+                    Image(systemName: "rectangle.stack.badge.plus")
+                        .foregroundStyle(BuildoseColor.ink)
+                }
+                .accessibilityLabel("Save \(product.name) to Idea Board")
+
+                Button {
                     Task { await env.toggleSaved(productId: product.id) }
                 } label: {
                     Image(systemName: env.savedProductIds.contains(product.id) ? "bookmark.fill" : "bookmark")
@@ -136,6 +169,9 @@ struct ProductDetailView: View {
                     boqSuccessToast = message
                 }
             }
+        }
+        .sheet(isPresented: $showSaveToBoardSheet) {
+            SaveToBoardSheet(productId: product.id, productName: product.name)
         }
         .sheet(isPresented: Binding(
             get: { activeDocumentURL != nil },
@@ -241,10 +277,24 @@ struct ProductDetailView: View {
                     .foregroundStyle(BuildoseColor.inkMuted)
                 Spacer()
                 if let code = selectedSku?.skuCode, !code.isEmpty {
-                    Text("SKU: \(code)")
-                        .font(.caption2.monospaced())
+                    Button {
+                        #if canImport(UIKit)
+                        UIPasteboard.general.string = code
+                        #endif
+                        BuildoseHaptics.notification(.success)
+                        boqSuccessToast = "Copied SKU: \(code)"
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("SKU: \(code)")
+                                .font(.caption2.monospaced())
+                            Image(systemName: "doc.on.doc")
+                                .font(.caption2)
+                        }
                         .foregroundStyle(BuildoseColor.inkMuted)
                         .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Copy SKU \(code)")
                 }
             }
 
@@ -388,6 +438,33 @@ struct ProductDetailView: View {
             Text("Technical Specifications")
                 .font(.headline)
                 .padding(.horizontal, BuildoseSpacing.md)
+
+            if resolvedSpecs.count >= 2 {
+                LazyVGrid(
+                    columns: [
+                        GridItem(.flexible(), spacing: 10),
+                        GridItem(.flexible(), spacing: 10),
+                    ],
+                    spacing: 10
+                ) {
+                    ForEach(resolvedSpecs.prefix(4)) { spec in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(spec.name.uppercased())
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(BuildoseColor.inkMuted)
+                                .lineLimit(1)
+                            Text(spec.displayValue)
+                                .font(.subheadline.weight(.bold).monospacedDigit())
+                                .foregroundStyle(BuildoseColor.ink)
+                                .lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(BuildoseColor.surfaceLow, in: RoundedRectangle(cornerRadius: BuildoseRadius.sm, style: .continuous))
+                    }
+                }
+                .padding(.horizontal, BuildoseSpacing.md)
+            }
 
             VStack(spacing: 0) {
                 ForEach(Array(resolvedSpecs.enumerated()), id: \.element.id) { idx, spec in

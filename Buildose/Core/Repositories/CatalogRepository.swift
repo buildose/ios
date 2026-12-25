@@ -82,6 +82,8 @@ final class CatalogRepository: Sendable {
         brandId: String? = nil,
         search: String? = nil,
         featured: Bool? = nil,
+        colorFamily: String? = nil,
+        swatchColors: [String] = [],
         sortBy: ProductSortOption = .relevance,
         specFilters: [String: [String]] = [:],
         first: Int = 30,
@@ -98,6 +100,8 @@ final class CatalogRepository: Sendable {
                 "brandId": brandId,
                 "search": search?.isEmpty == true ? nil : search,
                 "featured": featured,
+                "colorFamily": colorFamily?.isEmpty == true ? nil : colorFamily,
+                "swatchColors": swatchColors.isEmpty ? nil : swatchColors,
                 "sortBy": sortBy.graphQLValue,
                 "specFilters": formattedFilters,
                 "first": first,
@@ -218,6 +222,15 @@ final class CatalogRepository: Sendable {
             variables: ["projectId": projectId]
         )
         return data.dictArray("ideaBoards").map(Self.parseIdeaBoard)
+    }
+
+    func fetchIdeaBoard(id: String) async throws -> IdeaBoard? {
+        let data = try await client.execute(
+            query: GraphQLQueries.getIdeaBoard,
+            variables: ["id": id]
+        )
+        guard let raw = data.dict("ideaBoard") else { return nil }
+        return Self.parseIdeaBoard(raw)
     }
 
     func createIdeaBoard(name: String, description: String? = nil, projectId: String? = nil) async throws -> IdeaBoard {

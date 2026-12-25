@@ -373,6 +373,26 @@ struct ProjectBoqSku: Identifiable, Hashable, Sendable {
     var currency: String = "INR"
     var imageUrl: String? = nil
     var notes: String? = nil
+    var spaceId: String? = nil
+    var spaceName: String? = nil
+}
+
+struct ArchitecturalColorOption: Identifiable, Hashable, Sendable {
+    let id: String
+    let label: String
+    let hex: String
+
+    static let palette: [ArchitecturalColorOption] = [
+        .init(id: "white", label: "White", hex: "#F7F5F2"),
+        .init(id: "beige", label: "Beige", hex: "#DFD3BE"),
+        .init(id: "gray", label: "Gray", hex: "#8E8F8B"),
+        .init(id: "black", label: "Black", hex: "#1F2120"),
+        .init(id: "brown", label: "Brown", hex: "#6F4E37"),
+        .init(id: "terracotta", label: "Terracotta", hex: "#C2613A"),
+        .init(id: "blue", label: "Blue", hex: "#3B627E"),
+        .init(id: "green", label: "Green", hex: "#4D6D58"),
+        .init(id: "gold", label: "Brass", hex: "#C49A45"),
+    ]
 }
 
 struct RfqLineSummary: Identifiable, Hashable, Sendable {
