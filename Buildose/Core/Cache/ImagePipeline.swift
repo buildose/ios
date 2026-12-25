@@ -56,3 +56,17 @@ struct CachedAsyncImage: View {
             .clipped()
     }
 }
+
+#if DEBUG
+#Preview("CachedAsyncImage Placeholder") {
+    HStack(spacing: 12) {
+        CachedAsyncImage(urlString: nil)
+            .frame(width: 120, height: 120)
+            .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
+        CachedAsyncImage(urlString: "https://invalid.example.com/missing.jpg")
+            .frame(width: 120, height: 120)
+            .clipShape(RoundedRectangle(cornerRadius: BuildoseRadius.md, style: .continuous))
+    }
+    .padding()
+}
+#endif

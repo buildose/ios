@@ -101,3 +101,10 @@ struct RootTabView: View {
         .tint(BuildoseColor.signalOrange)
     }
 }
+
+#if DEBUG
+#Preview("Root TabView") {
+    RootTabView()
+        .environment(PreviewFixtures.makeEnvironment())
+}
+#endif

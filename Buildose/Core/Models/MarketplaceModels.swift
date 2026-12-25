@@ -198,7 +198,27 @@ struct ProductItem: Identifiable, Hashable, Sendable {
         return items
     }
 
-    /// Groups SKU `variantSpecs` into ordered axes (e.g. Finish, Dimensions, Mosaic) matching the web PDP.
+    private static func normalizedAxisInfo(for spec: ProductSpecItem) -> (key: String, label: String) {
+        var label = spec.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let colon = label.firstIndex(of: ":") {
+            let prefix = label[..<colon].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !prefix.isEmpty {
+                label = prefix
+            }
+        }
+        if label.isEmpty { label = "Option" }
+        let key: String
+        if let explicitKey = spec.key?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !explicitKey.isEmpty,
+           !explicitKey.contains(":") {
+            key = explicitKey.lowercased()
+        } else {
+            key = label.lowercased()
+        }
+        return (key, label)
+    }
+
+    /// Groups SKU `variantSpecs` into ordered axes (e.g. Finish, Dimensions, Size) matching the web PDP.
     func variantAxes() -> [VariantAxisGroup] {
         var axisOrder: [String] = []
         var axisLabels: [String: String] = [:]
@@ -209,8 +229,7 @@ struct ProductItem: Identifiable, Hashable, Sendable {
             for spec in sku.variantSpecs {
                 let rawValue = spec.value.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !rawValue.isEmpty else { continue }
-                let rawLabel = spec.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                let axisKey = (spec.key ?? rawLabel).lowercased()
+                let (axisKey, rawLabel) = Self.normalizedAxisInfo(for: spec)
                 guard !axisKey.isEmpty else { continue }
 
                 if axisLabels[axisKey] == nil {
@@ -245,7 +264,7 @@ struct ProductItem: Identifiable, Hashable, Sendable {
         guard let sku else { return [:] }
         var map: [String: String] = [:]
         for spec in sku.variantSpecs {
-            let key = (spec.key ?? spec.name).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let (key, _) = Self.normalizedAxisInfo(for: spec)
             let val = spec.value.trimmingCharacters(in: .whitespacesAndNewlines)
             if !key.isEmpty, !val.isEmpty {
                 map[key] = val
@@ -467,6 +486,10 @@ enum BuildoseFormatters {
     static func currencyAmount(currency: String, amount: String) -> String {
         let trimmed = amount.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "Price on request" }
+        let numericClean = trimmed.replacingOccurrences(of: ",", with: "")
+        if let value = Double(numericClean), value <= 0 {
+            return "Price on request"
+        }
         let symbol: String
         switch currency.uppercased() {
         case "INR": symbol = "₹"

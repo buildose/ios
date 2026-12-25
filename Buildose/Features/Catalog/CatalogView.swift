@@ -530,3 +530,17 @@ struct MaterialCompareSheet: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("CatalogView") {
+    CatalogView(
+        externalCategory: .constant(nil),
+        externalBrand: .constant(nil)
+    )
+    .environment(PreviewFixtures.makeEnvironment())
+}
+
+#Preview("MaterialCompareSheet") {
+    MaterialCompareSheet(products: PreviewFixtures.sampleProducts, onClear: {})
+}
+#endif

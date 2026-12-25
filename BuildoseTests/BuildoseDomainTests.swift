@@ -25,6 +25,7 @@ final class BuildoseDomainTests: XCTestCase {
         XCTAssertEqual(BuildoseFormatters.currencyAmount(currency: "INR", amount: "450"), "₹450")
         XCTAssertEqual(BuildoseFormatters.currencyAmount(currency: "USD", amount: "120"), "$120")
         XCTAssertEqual(BuildoseFormatters.currencyAmount(currency: "INR", amount: "  "), "Price on request")
+        XCTAssertEqual(BuildoseFormatters.currencyAmount(currency: "INR", amount: "0.0"), "Price on request")
         XCTAssertEqual(BuildoseFormatters.isoDateLabel("2026-12-24T12:00:00Z"), "2026-12-24")
         XCTAssertEqual(BuildoseFormatters.isoDateLabel(nil), "Not scheduled")
         XCTAssertEqual(BuildoseFormatters.humanStatus("in_transit"), "In Transit")
@@ -115,5 +116,36 @@ final class BuildoseDomainTests: XCTestCase {
         XCTAssertFalse(product.isAxisOptionCompatible(axisKey: "dimensions", value: "1190 × 2400 mm", currentSku: s1))
         // Clicking it switches directly to s3 (index 2)
         XCTAssertEqual(product.bestSkuIndex(selectingAxis: "dimensions", value: "1190 × 2400 mm", currentSku: s1), 2)
+    }
+
+    func testVariantAxesNormalizesColonFormattedDisplayNames() {
+        let skus = [
+            ProductSkuOption(
+                id: "1", skuCode: "KIA-18D", name: "18D", variantLabel: "18\" D × 8\" H",
+                pricePerUnit: "Price on request", unit: "Nos", isAvailable: true,
+                variantSpecs: [ProductSpecItem(name: "Size: 18\" D × 8\" H", value: "18\" D × 8\" H")]
+            ),
+            ProductSkuOption(
+                id: "2", skuCode: "KIA-20D", name: "20D", variantLabel: "20\" D × 9\" H",
+                pricePerUnit: "Price on request", unit: "Nos", isAvailable: true,
+                variantSpecs: [ProductSpecItem(name: "Size: 20\" D × 9\" H", value: "20\" D × 9\" H")]
+            ),
+            ProductSkuOption(
+                id: "3", skuCode: "KIA-30D", name: "30D", variantLabel: "30\" D × 11.5\" H",
+                pricePerUnit: "Price on request", unit: "Nos", isAvailable: true,
+                variantSpecs: [ProductSpecItem(name: "Size: 30\" D × 11.5\" H", value: "30\" D × 11.5\" H")]
+            ),
+        ]
+        let product = ProductItem(
+            id: "p-drum", name: "Drum-Loom Woven", brandName: "Kiara Lighting", categoryName: "Lighting",
+            shortDescription: "Pendant light", startingPrice: "Price on request", unit: "Nos",
+            isAvailable: true, isFeatured: false, skus: skus, specifications: []
+        )
+
+        let axes = product.variantAxes()
+        XCTAssertEqual(axes.count, 1)
+        XCTAssertEqual(axes[0].label, "Size")
+        XCTAssertEqual(axes[0].options.map(\.value), ["18\" D × 8\" H", "20\" D × 9\" H", "30\" D × 11.5\" H"])
+        XCTAssertTrue(product.isAxisOptionCompatible(axisKey: "size", value: "20\" D × 9\" H", currentSku: skus[0]))
     }
 }

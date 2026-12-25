@@ -266,3 +266,46 @@ struct BiometricLockOverlay: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Status Pills & Swatches") {
+    VStack(spacing: 16) {
+        HStack {
+            StatusPill(status: "active")
+            StatusPill(status: "pending")
+            StatusPill(status: "dispatched")
+            StatusPill(status: "cancelled")
+        }
+        SwatchDotRow(hexes: ["#3E4A36", "#55644A", "#F26323", "#0F766E", "#141416", "#D4D4D8"])
+        BuildoseWordmark(height: 28)
+    }
+    .padding()
+    .background(BuildoseColor.paper)
+}
+
+#Preview("Material Card") {
+    MaterialCardView(
+        product: PreviewFixtures.sampleProduct,
+        isSaved: true,
+        isComparing: false,
+        onToggleSave: {},
+        onToggleCompare: {}
+    )
+    .frame(width: 184)
+    .padding()
+    .background(BuildoseColor.paper)
+}
+
+#Preview("Auth Required") {
+    AuthRequiredView(
+        title: "Your Projects & BOQs",
+        message: "Sign in to manage Bills of Quantities, drawings, and RFQs.",
+        icon: "folder.badge.person.crop",
+        onSignIn: {}
+    )
+}
+
+#Preview("Biometric Lock") {
+    BiometricLockOverlay(biometricName: "Face ID", onUnlock: {})
+}
+#endif

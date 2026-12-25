@@ -157,3 +157,10 @@ struct AccountView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("AccountView") {
+    AccountView()
+        .environment(PreviewFixtures.makeEnvironment())
+}
+#endif

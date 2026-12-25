@@ -206,3 +206,12 @@ struct IdeaBoardsView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("IdeaBoardsView") {
+    NavigationStack {
+        IdeaBoardsView()
+    }
+    .environment(PreviewFixtures.makeEnvironment())
+}
+#endif

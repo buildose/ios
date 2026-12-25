@@ -437,3 +437,14 @@ struct HomeView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("HomeView") {
+    HomeView(
+        onSelectCategory: { _ in },
+        onSelectBrand: { _ in },
+        onExploreCatalog: {}
+    )
+    .environment(PreviewFixtures.makeEnvironment())
+}
+#endif

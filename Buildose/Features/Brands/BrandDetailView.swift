@@ -200,3 +200,12 @@ struct BrandDetailView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("BrandDetailView") {
+    NavigationStack {
+        BrandDetailView(brand: PreviewFixtures.sampleBrand)
+    }
+    .environment(PreviewFixtures.makeEnvironment())
+}
+#endif

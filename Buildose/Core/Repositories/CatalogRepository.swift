@@ -376,10 +376,21 @@ final class CatalogRepository: Sendable {
 
             let variantSpecs = variants.map { v -> ProductSpecItem in
                 let attr = v.dict("specAttribute")
+                var rawName = attr?.str("label")
+                    ?? v.str("variantType")
+                    ?? v.str("displayName")
+                    ?? "Variant"
+                rawName = rawName.replacingOccurrences(of: "_", with: " ")
+                if attr == nil, let colon = rawName.firstIndex(of: ":") {
+                    let prefix = rawName[..<colon].trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !prefix.isEmpty { rawName = prefix }
+                }
+                let rawKey = attr?.str("key")
+                    ?? rawName.lowercased().replacingOccurrences(of: " ", with: "_")
                 return ProductSpecItem(
-                    name: attr?.str("label") ?? v.str("displayName") ?? v.str("variantType") ?? "Variant",
+                    name: rawName.trimmingCharacters(in: .whitespacesAndNewlines),
                     value: v.str("displayValue") ?? v.str("variantValue") ?? v.str("specValue") ?? "",
-                    key: attr?.str("key")
+                    key: rawKey
                 )
             }
 

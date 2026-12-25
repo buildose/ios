@@ -455,3 +455,22 @@ struct CreateRfqSheet: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("ProjectsView") {
+    ProjectsView()
+        .environment(PreviewFixtures.makeEnvironment())
+}
+
+#Preview("ProjectDetailView") {
+    NavigationStack {
+        ProjectDetailView(projectId: "proj-1", initialTitle: "Indiranagar Residence")
+    }
+    .environment(PreviewFixtures.makeEnvironment())
+}
+
+#Preview("CreateRfqSheet") {
+    CreateRfqSheet(projectId: "proj-1", projectName: "Indiranagar Residence", onCreated: {})
+        .environment(PreviewFixtures.makeEnvironment())
+}
+#endif

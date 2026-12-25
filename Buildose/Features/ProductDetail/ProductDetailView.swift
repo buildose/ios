@@ -59,13 +59,16 @@ struct ProductDetailView: View {
                             .foregroundStyle(BuildoseColor.inkMuted)
                     }
 
+                    let activePrice = selectedSku?.pricePerUnit ?? product.startingPrice
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(selectedSku?.pricePerUnit ?? product.startingPrice)
+                        Text(activePrice)
                             .font(.title3.weight(.bold).monospacedDigit())
                             .foregroundStyle(BuildoseColor.ink)
-                        Text("/ \(selectedSku?.unit ?? product.unit)")
-                            .font(.subheadline)
-                            .foregroundStyle(BuildoseColor.inkMuted)
+                        if activePrice != "Price on request" {
+                            Text("/ \(selectedSku?.unit ?? product.unit)")
+                                .font(.subheadline)
+                                .foregroundStyle(BuildoseColor.inkMuted)
+                        }
                     }
                     .padding(.top, 2)
 
@@ -697,3 +700,21 @@ struct AddToBoqSheet: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("ProductDetailView") {
+    NavigationStack {
+        ProductDetailView(product: PreviewFixtures.sampleProduct)
+    }
+    .environment(PreviewFixtures.makeEnvironment())
+}
+
+#Preview("AddToBoqSheet") {
+    AddToBoqSheet(
+        product: PreviewFixtures.sampleProduct,
+        sku: PreviewFixtures.sampleSkus[0],
+        onSuccess: { _ in }
+    )
+    .environment(PreviewFixtures.makeEnvironment())
+}
+#endif

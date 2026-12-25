@@ -433,3 +433,24 @@ struct RfqDetailView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("ProcurementHubView") {
+    ProcurementHubView()
+        .environment(PreviewFixtures.makeEnvironment())
+}
+
+#Preview("OrderDetailView") {
+    NavigationStack {
+        OrderDetailView(orderId: PreviewFixtures.sampleOrder.id, initialOrder: PreviewFixtures.sampleOrder)
+    }
+    .environment(PreviewFixtures.makeEnvironment())
+}
+
+#Preview("RfqDetailView") {
+    NavigationStack {
+        RfqDetailView(rfq: PreviewFixtures.sampleRfq)
+    }
+    .environment(PreviewFixtures.makeEnvironment())
+}
+#endif
