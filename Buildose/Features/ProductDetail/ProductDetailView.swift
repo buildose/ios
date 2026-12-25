@@ -7,6 +7,8 @@ struct ProductDetailView: View {
 
     @State private var product: ProductItem
     @State private var selectedSkuIndex = 0
+    @State private var currentGalleryIndex = 0
+    @State private var showFullScreenGallery = false
     @State private var relatedMode: RelatedFilterMode = .similar
     @State private var relatedProducts: [ProductItem] = []
     @State private var activeDocumentURL: URL?
@@ -143,6 +145,13 @@ struct ProductDetailView: View {
                 #endif
             }
         }
+        .fullScreenCover(isPresented: $showFullScreenGallery) {
+            FullScreenImageViewer(
+                imageUrls: galleryUrls,
+                initialIndex: currentGalleryIndex,
+                title: product.name
+            )
+        }
         .task {
             if let detailed = try? await env.catalogRepository.fetchProductDetail(id: initialProduct.id) {
                 product = detailed
@@ -168,21 +177,52 @@ struct ProductDetailView: View {
     }
 
     private var galleryCarousel: some View {
-        TabView {
-            if galleryUrls.isEmpty {
-                CachedAsyncImage(urlString: nil)
-                    .frame(height: 300)
-            } else {
-                ForEach(Array(galleryUrls.enumerated()), id: \.offset) { _, url in
-                    CachedAsyncImage(urlString: url, contentMode: .fill)
+        ZStack(alignment: .bottomTrailing) {
+            TabView(selection: $currentGalleryIndex) {
+                if galleryUrls.isEmpty {
+                    CachedAsyncImage(urlString: nil)
                         .frame(height: 300)
-                        .frame(maxWidth: .infinity)
+                        .tag(0)
+                } else {
+                    ForEach(Array(galleryUrls.enumerated()), id: \.offset) { idx, url in
+                        CachedAsyncImage(urlString: url, contentMode: .fill)
+                            .frame(height: 300)
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                currentGalleryIndex = idx
+                                showFullScreenGallery = true
+                            }
+                            .tag(idx)
+                    }
                 }
             }
+            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            .frame(height: 300)
+            .background(BuildoseColor.stone)
+
+            if !galleryUrls.isEmpty {
+                Button {
+                    showFullScreenGallery = true
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(BuildoseColor.ink)
+                        .frame(width: 36, height: 36)
+                        .background(BuildoseColor.cardSurface.opacity(0.92), in: Circle())
+                        .overlay(Circle().strokeBorder(BuildoseColor.hairline, lineWidth: 0.75))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 10)
+                .padding(.bottom, 10)
+                .accessibilityLabel("View image in full screen")
+            }
         }
-        .tabViewStyle(.page(indexDisplayMode: .automatic))
-        .frame(height: 300)
-        .background(BuildoseColor.stone)
+        .onChange(of: selectedSkuIndex) { _, _ in
+            currentGalleryIndex = 0
+        }
     }
 
     private var variantSelector: some View {
