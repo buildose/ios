@@ -5,7 +5,6 @@ enum AppTab: Hashable, CaseIterable, Identifiable {
     case catalog
     case boards
     case projects
-    case orders
     case account
 
     var id: Self { self }
@@ -16,7 +15,6 @@ enum AppTab: Hashable, CaseIterable, Identifiable {
         case .catalog: return "Catalog"
         case .boards: return "Boards"
         case .projects: return "Projects"
-        case .orders: return "Orders"
         case .account: return "Account"
         }
     }
@@ -27,7 +25,6 @@ enum AppTab: Hashable, CaseIterable, Identifiable {
         case .catalog: return "square.grid.2x2.fill"
         case .boards: return "rectangle.stack.fill"
         case .projects: return "folder.fill"
-        case .orders: return "doc.text.fill"
         case .account: return "person.crop.circle.fill"
         }
     }
@@ -124,8 +121,6 @@ struct RootTabView: View {
                 }
             case .projects:
                 ProjectsView()
-            case .orders:
-                ProcurementHubView()
             case .account:
                 AccountView()
             }
@@ -168,12 +163,6 @@ struct RootTabView: View {
                     Label("Projects", systemImage: "folder.fill")
                 }
                 .tag(AppTab.projects)
-
-            ProcurementHubView()
-                .tabItem {
-                    Label("Orders", systemImage: "doc.text.fill")
-                }
-                .tag(AppTab.orders)
 
             AccountView()
                 .tabItem {

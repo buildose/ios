@@ -1433,9 +1433,9 @@ type Query {
   order(id: ID!): Order
 
   """
-  Orders for a project (or all accessible)
+  Orders for a project
   """
-  orders(projectId: ID, status: String): [Order!]!
+  orders(projectId: ID!, status: String): [Order!]!
 
   """
   Single product by ID

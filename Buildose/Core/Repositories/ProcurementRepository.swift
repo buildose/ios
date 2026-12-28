@@ -39,7 +39,7 @@ final class ProcurementRepository: Sendable {
         return rfqId
     }
 
-    func fetchOrders(projectId: String? = nil, status: String? = nil) async throws -> [OrderSummary] {
+    func fetchOrders(projectId: String, status: String? = nil) async throws -> [OrderSummary] {
         let data = try await client.execute(
             query: GraphQLQueries.getOrders,
             variables: ["projectId": projectId, "status": status]

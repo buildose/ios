@@ -485,7 +485,7 @@ enum GraphQLQueries {
     """
 
     static let getOrders = """
-    query GetOrders($projectId: ID, $status: String) {
+    query GetOrders($projectId: ID!, $status: String) {
       orders(projectId: $projectId, status: $status) {
         id orderNumber trackingNumber status paymentStatus paymentMethod total createdAt
         project { id name }
